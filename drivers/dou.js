@@ -111,9 +111,9 @@ let anchors = [];
 
 // Page date >= creation date, and most vacancies are never bumped, so the per-bucket minimum of page dates,
 // made monotonic from the right, tracks creation date by ID.
-export function prepare(db) {
+export function prepare(rows) {
   const BUCKET = 500, min = new Map();
-  for (const r of db.prepare('SELECT id, html, fetched_at FROM raw WHERE status = 200').iterate()) {
+  for (const r of rows) {
     const d = uaDate(gunzipSync(r.html).toString('utf8').match(DATE_RE), r.fetched_at);
     if (!d) continue;
     const b = Math.floor(r.id / BUCKET), cur = min.get(b);

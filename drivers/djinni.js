@@ -13,7 +13,7 @@ let done, maxOk, cursor = START_ID;
 
 export function init(db, ctx) {
   done = ctx.done;
-  maxOk = db.prepare('SELECT max(id) AS m FROM raw WHERE status = 200').get().m ?? START_ID;
+  maxOk = db.prepare("SELECT max(id) AS m FROM raw WHERE source = 'djinni' AND status = 200").get().m ?? START_ID;
   // 404s past the newest job = IDs not created yet at the last run, not missing jobs. Re-probe them so a re-run picks up new jobs.
   for (const id of done) if (id > maxOk) done.delete(id);
   return `ids ${START_ID}..${END_ID === Infinity ? 'end' : END_ID}, newest job so far ${maxOk}`;

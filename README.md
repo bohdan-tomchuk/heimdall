@@ -5,7 +5,7 @@
 | Файл | Що робить | Де запускати |
 |---|---|---|
 | `fetch.js` | спільний цикл: пейсинг, бекоф, пише сирий HTML (gzip) у `<source>.db:raw`. Без залежностей | Proxmox |
-| `parse.js` | `raw` → таблиця `jobs` + `fullstack.<source>.csv` + `fullstack.<source>.jsonl`. Спільні `classify` і експорт | Мак, хвилини; можна переганяти скільки завгодно |
+| `parse.js` | `raw.db` → `app.db:jobs` (ключ (source, id)) + `fullstack.<source>.csv` + `fullstack.<source>.jsonl`. Спільні `classifier.js` і експорт | Мак, хвилини; можна переганяти скільки завгодно |
 | `analyze.py` | `fullstack.<source>.jsonl` → `ANALYTICS.<source>.md`; кілька файлів → `ANALYTICS.combined.md` (злиття двійників між Джерелами) | Мак |
 | `drivers/djinni.js` | перебір ID від 617000; парсинг сторінки Djinni | |
 | `drivers/dou.js` | discovery URL (Wayback CDX + sitemap); fetch з fallback на Wayback; парсинг сторінки DOU | |
@@ -96,7 +96,7 @@ ls -lh djinni.db && npm install && node parse.js
 
 Результат: `fullstack.djinni.csv` (Excel/Sheets), `fullstack.djinni.jsonl`, таблиця `jobs` у `djinni.db` (всі вакансії, всі поля). Аналітика: `python3 analyze.py fullstack.djinni.jsonl > ANALYTICS.djinni.md`.
 
-## Логіка відбору (`parse.js` → `classify`)
+## Логіка відбору (`classifier.js` → `classify`)
 
 - **stack_tier**
   - `high`: категорія Fullstack або «full-stack» в назві + Node-сигнал + фронт-сигнал;
@@ -106,7 +106,7 @@ ls -lh djinni.db && npm install && node parse.js
 - **Експорт** (`in_export = 1`): tier high|medium, grade middle|middle/senior|senior, дата ≥ 2024-01-01.
 
 Все інше лишається в `jobs`, тому фільтр змінюється SQL-запитом без повторного скрейпу.
-Після зміни правил запусти перевірку логіки: `SELFTEST=1 node parse.js`.
+Після зміни правил: `npm test` (`node --test`).
 
 ## DOU
 
@@ -146,3 +146,7 @@ sqlite3 /opt/djinni/dou.db "select src, count(*) from urls group by 1; select st
 SOURCE=dou node parse.js && python3 analyze.py fullstack.dou.jsonl > ANALYTICS.dou.md
 python3 analyze.py fullstack.djinni.jsonl fullstack.dou.jsonl > ANALYTICS.combined.md
 ```
+
+## Сховище (ADR-0001)
+
+`raw.db` — сирі сторінки всіх Джерел, ключ (source, id, revision). `app.db` — Вакансії (`jobs`). Одноразова міграція зі старих баз: `node migrate.js` (старі `djinni.db` / `dou.db` лишаються; разом із сирими сторінками переїжджають таблиці `urls`/`meta` дискавері DOU). `fetch.js` пише в `raw.db` (`DB=` змінює файл). Парс: `SOURCE=dou node parse.js`.

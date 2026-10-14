@@ -8,7 +8,9 @@
   "scripts": {
     "fetch": "node fetch.js",
     "parse": "node parse.js",
-    "anchors": "node anchors.js"
+    "anchors": "node anchors.js",
+    "test": "node --test",
+    "migrate": "node migrate.js"
   },
   "dependencies": {
     "cheerio": "^1.2.0"

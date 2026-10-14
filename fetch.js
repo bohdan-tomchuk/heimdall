@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 
 const SOURCE = process.env.SOURCE ?? 'djinni';
 const drv = await import(`./drivers/${SOURCE}.js`);
-const DB = process.env.DB ?? `${SOURCE}.db`;
+const DB = process.env.DB ?? 'raw.db';
 const CONCURRENCY = +(process.env.CONCURRENCY ?? 3);
 const MAX_RATE = +(process.env.RATE ?? 1); // requests per second; ~10/s got the IP banned on Djinni during exploration
 
@@ -24,14 +24,17 @@ db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA synchronous = NORMAL;
   CREATE TABLE IF NOT EXISTS raw (
-    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL,
+    id INTEGER NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,  -- always 1 until live mode re-fetches changed pages
     status INTEGER NOT NULL,   -- 200 job page, 404 no job, 299 200-but-not-a-job-page, other = gave up (retried on next start)
     url TEXT,
     html BLOB,                 -- gzip
-    fetched_at TEXT NOT NULL
-  )`);
-const insert = db.prepare('INSERT OR REPLACE INTO raw (id, status, url, html, fetched_at) VALUES (?, ?, ?, ?, ?)');
-const done = new Set(db.prepare('SELECT id FROM raw WHERE status IN (200, 404, 299)').all().map((r) => r.id));
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (source, id, revision)
+  ) WITHOUT ROWID`);
+const insert = db.prepare('INSERT OR REPLACE INTO raw (source, id, status, url, html, fetched_at) VALUES (?, ?, ?, ?, ?, ?)');
+const done = new Set(db.prepare('SELECT id FROM raw WHERE source = ? AND status IN (200, 404, 299)').all(SOURCE).map((r) => r.id));
 
 // --- global pacing: one shared slot clock + one shared pause ---
 let rate = MAX_RATE, nextSlot = 0, pausedUntil = 0, lastOkAt = 0;
@@ -63,7 +66,7 @@ function retryAfterMs(h) {
 let n200 = 0, n404 = 0, nGaveUp = 0, lastLogDone = 0, lastLogAt = Date.now();
 
 function save(id, status, url, html) {
-  insert.run(id, status, url, html == null ? null : gzipSync(html), new Date().toISOString());
+  insert.run(SOURCE, id, status, url, html == null ? null : gzipSync(html), new Date().toISOString());
   if (status === 200 || status === 404 || status === 299) done.add(id);
   if (status === 200) n200++;
   else if (status === 404) n404++;
