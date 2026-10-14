@@ -9,6 +9,8 @@
 | `analyze.py` | `fullstack.<source>.jsonl` → `ANALYTICS.<source>.md`; кілька файлів → `ANALYTICS.combined.md` (злиття двійників між Джерелами) | Мак |
 | `drivers/djinni.js` | перебір ID від 617000; парсинг сторінки Djinni | |
 | `drivers/dou.js` | discovery URL (Wayback CDX + sitemap); fetch з fallback на Wayback; парсинг сторінки DOU | |
+| `live.js` | живий прохід: RSS Djinni → fetch → `raw.db`/`app.db` → Картка в Telegram (`TELEGRAM_BOT_TOKEN`, `OWNER_CHAT_ID`). Стан у `app.db:live` | Сервер |
+| `net.js` | пейсинг, бекоф, пауза при бані — спільні для `fetch.js` і `live.js` | |
 | `lib.js` | спільні хелпери парсингу (дати, зарплати, текст) | |
 | `anchors.js` | одноразово: `anchors.json` (ID → дата Djinni) зі знімків Wayback. Вже зібрано | Мак |
 

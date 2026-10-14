@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';
 import * as cheerio from 'cheerio';
 import { classify, inSegment } from './classifier.js';
+import { COLS, JOBS_DDL, JOBS_INSERT, jobValues } from './store.js';
 
 const SOURCE = process.env.SOURCE ?? 'djinni';
 const drv = await import(`./drivers/${SOURCE}.js`);
@@ -20,18 +21,10 @@ const db = new DatabaseSync(APP_DB);
 // Latest revision of each page we managed to fetch.
 const RAW_ROWS = `SELECT id, url, html, fetched_at FROM raw r WHERE source = ? AND status = 200
   AND revision = (SELECT max(revision) FROM raw WHERE source = r.source AND id = r.id AND status = 200)`;
-const COLS = ['source', 'id', 'url', 'title', 'company', 'company_slug', 'category', 'category_parent', 'is_active', 'from_archive', 'date', 'date_published',
-  'date_updated', 'date_estimated', 'ld_date_posted', 'valid_through', 'salary_raw', 'salary_min', 'salary_max', 'salary_currency',
-  'salary_usd_min', 'salary_usd_max', 'salary_level', 'experience_years', 'experience_raw', 'experience_strict', 'work_format',
-  'location', 'office', 'languages', 'employment', 'domain', 'company_type', 'test_task', 'badges', 'recruiter_activity', 'views', 'applicants',
-  'skills', 'skills_years', 'requirements_found', 'stack_tier', 'backend_hits', 'frontend_hits', 'grade', 'grade_source', 'in_export', 'description', 'fetched_at'];
-const INT_COLS = new Set(['is_active', 'from_archive', 'requirements_found', 'salary_min', 'salary_max', 'salary_usd_min', 'salary_usd_max', 'salary_level', 'experience_years',
-  'experience_strict', 'test_task', 'views', 'applicants', 'in_export']);
 console.log(`${SOURCE}: ${drv.prepare(raw.prepare(RAW_ROWS).iterate(SOURCE)) ?? 'ready'}`);
-db.exec(`CREATE TABLE IF NOT EXISTS jobs (${COLS.map((c) => (INT_COLS.has(c) ? `${c} INTEGER` : c)).join(', ')}, PRIMARY KEY (source, id))`);
+db.exec(JOBS_DDL);
 db.prepare('DELETE FROM jobs WHERE source = ?').run(SOURCE);
-const ins = db.prepare(`INSERT INTO jobs VALUES (${COLS.map(() => '?').join(', ')})`);
-const toSql = (v) => (v == null ? null : typeof v === 'object' ? JSON.stringify(v) : v);
+const ins = db.prepare(JOBS_INSERT);
 
 const exported = [];
 let n = 0, failed = 0;
@@ -46,7 +39,7 @@ for (const r of raw.prepare(RAW_ROWS).iterate(SOURCE)) {
   }
   Object.assign(j, classify(j), { source: SOURCE, fetched_at: r.fetched_at });
   j.in_export = +(inSegment(j) && (j.date ?? '9') >= FROM_DATE);
-  ins.run(...COLS.map((c) => toSql(j[c])));
+  ins.run(...jobValues(j));
   if (j.in_export) exported.push(Object.fromEntries(COLS.map((c) => [c, j[c] ?? null]))); // same keys for every source
   if (++n % 10000 === 0) console.log(`parsed ${n}`);
 }

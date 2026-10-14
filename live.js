@@ -1,0 +1,104 @@
+// Live pass (oneshot, run by hand now, by a systemd timer later): feed -> fetch -> raw.db -> parse+classify -> app.db -> Telegram Card.
+// Per-vacancy state lives in app.db:live (discovered -> fetched -> ready -> sent | done), every step is resumable:
+// a crash or a Telegram failure leaves the row where it was and the next pass continues. At-least-once: a crash
+// between the Telegram reply and the state update can repeat one Card.
+// First pass on an empty `live` table (per source) stores and classifies what the feed shows but sends no Cards.
+import { DatabaseSync } from 'node:sqlite';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { pathToFileURL } from 'node:url';
+import * as cheerio from 'cheerio';
+import { inSegment, classify } from './classifier.js';
+import { renderCard } from './card.js';
+import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues } from './store.js';
+
+export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
+  source TEXT NOT NULL, id INTEGER NOT NULL, url TEXT NOT NULL,
+  state TEXT NOT NULL,       -- discovered | fetched | ready | sent | done
+  silent INTEGER NOT NULL,   -- 1 = first pass: no Card
+  discovered_at TEXT NOT NULL,
+  PRIMARY KEY (source, id)) WITHOUT ROWID`;
+
+// deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
+//       send(text) -> Promise. Returns counts for the log.
+export async function runPass({ source, app, raw, feed, fetchPage, parse, send, log = () => {} }) {
+  app.exec(JOBS_DDL + ';' + LIVE_DDL);
+  raw.exec(RAW_DDL);
+  const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
+  const known = (id) => app.prepare('SELECT 1 FROM live WHERE source = ? AND id = ? UNION ALL SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(source, id, source, id)
+    || raw.prepare('SELECT 1 FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
+  const now = () => new Date().toISOString();
+  const addLive = app.prepare('INSERT INTO live VALUES (?, ?, ?, ?, ?, ?)');
+  const setState = app.prepare('UPDATE live SET state = ? WHERE source = ? AND id = ?');
+  const stats = { discovered: 0, sent: 0, failed: 0 };
+
+  for (const { id, url } of await feed()) {
+    if (known(id)) continue;
+    addLive.run(source, id, url, 'discovered', +first, now());
+    stats.discovered++;
+  }
+
+  const todo = app.prepare("SELECT * FROM live WHERE source = ? AND state NOT IN ('sent', 'done') ORDER BY id").all(source);
+  for (const row of todo) {
+    const { id, url } = row;
+    let state = row.state;
+    const move = (s) => { setState.run(s, source, id); state = s; };
+    try {
+      if (state === 'discovered') {
+        const r = await fetchPage(id, url);
+        if (r.status !== 200 && r.status !== 404 && r.status !== 299) continue; // parked (ban / flaky): retry next pass
+        if (r.status !== 404) raw.prepare('INSERT OR REPLACE INTO raw (source, id, status, url, html, fetched_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(source, id, r.status, r.url, gzipSync(r.html), now());
+        move(r.status === 200 ? 'fetched' : 'done');
+      }
+      if (state === 'fetched') {
+        const p = raw.prepare('SELECT url, html, fetched_at FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
+        const j = parse({ id, url: p.url, html: gunzipSync(p.html).toString('utf8'), fetchedAt: p.fetched_at });
+        j.source = source; j.fetched_at = p.fetched_at; j.in_export = +inSegment(j);
+        app.prepare(JOBS_INSERT).run(...jobValues(j));
+        move(inSegment(j) && j.is_active && !row.silent ? 'ready' : 'done');
+      }
+      if (state === 'ready') {
+        const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(source, id);
+        await send(renderCard(j));
+        move('sent');
+        stats.sent++;
+      }
+    } catch (e) {
+      stats.failed++;
+      log(`${source} ${id} stuck at ${state}: ${e.message}`);
+    }
+  }
+  return stats;
+}
+
+// ---------- CLI ----------
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { createFetcher, HEADERS } = await import('./net.js');
+  const { sendMessage } = await import('./telegram.js');
+  const SOURCE = process.env.SOURCE ?? 'djinni';
+  const { TELEGRAM_BOT_TOKEN: token, OWNER_CHAT_ID: chat } = process.env;
+  if (!token || !chat) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
+  const drv = await import(`./drivers/${SOURCE}.js`);
+  drv.prepare?.();
+  const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
+  const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
+  const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
+  const raw = new DatabaseSync(process.env.RAW_DB ?? 'raw.db');
+  for (const db of [app, raw]) db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
+  const stats = await runPass({
+    source: SOURCE, app, raw, log,
+    feed: async () => {
+      const res = await fetch(drv.feedUrl, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
+      const xml = await res.text();
+      if (!res.ok || drv.isBanned(xml)) throw new Error(`feed HTTP ${res.status}`); // whole pass fails; next timer tick retries
+      return drv.parseFeed(xml);
+    },
+    fetchPage: net.get,
+    parse: ({ id, url, html, fetchedAt }) => {
+      const j = drv.parseJob({ id, url, html, fetchedAt, $: cheerio.load(html) });
+      return Object.assign(j, classify(j));
+    },
+    send: (text) => sendMessage(token, chat, text),
+  });
+  log(`${SOURCE} pass:`, stats);
+}

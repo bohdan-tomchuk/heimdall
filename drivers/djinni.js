@@ -31,6 +31,9 @@ export async function next({ inflight, sleep }) {
 export const onSaved = (id, status) => { if (status === 200) maxOk = Math.max(maxOk, id); };
 export const isJob = (id, html) => html.includes(`data-job-id="${id}"`);
 export const isBanned = (html) => html.length < 500 && html.includes('has been blocked'); // HTTP 200, one-line body
+// Live mode: the general feed of newest jobs (all categories, ~100 items) -> [{ id, url }].
+export const feedUrl = 'https://djinni.co/jobs/rss/';
+export const parseFeed = (xml) => [...xml.matchAll(/<link>(https:\/\/djinni\.co\/jobs\/(\d+)-[^<]*)<\/link>/g)].map((m) => ({ id: +m[2], url: m[1] }));
 export const isPermanentMiss = () => false;
 export const position = () => `id ${cursor}`;
 export const left = () => Math.max(0, EST_END - Math.max(START_ID, cursor));
