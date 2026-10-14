@@ -1,0 +1,16 @@
+{
+  "name": "djinni-scraper",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "fetch": "node fetch.js",
+    "parse": "node parse.js",
+    "anchors": "node anchors.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  }
+}

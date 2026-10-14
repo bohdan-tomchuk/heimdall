@@ -1,0 +1,17 @@
+node_modules/
+.idea/
+.DS_Store
+
+# data
+*.db
+*.db-*
+fullstack.*
+ANALYTICS.*
+*.log
+
+# personal / secrets
+cv/
+.env
+profile.json
+lists/*.txt
+!lists/*.example.txt
