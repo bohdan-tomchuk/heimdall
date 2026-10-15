@@ -35,6 +35,8 @@ export const isBanned = (html) => html.length < 500 && html.includes('has been b
 export const feedUrl = 'https://djinni.co/jobs/rss/';
 export const parseFeed = (xml) => [...xml.matchAll(/<link>(https:\/\/djinni\.co\/jobs\/(\d+)-[^<]*)<\/link>/g)].map((m) => ({ id: +m[2], url: m[1] }));
 export const isPermanentMiss = () => false;
+// Apply form: Djinni's own form (#apply_form) or none (closed).
+export const applyForm = ($) => ($('#apply_form').length ? { form: 'djinni', url: null } : { form: null, url: null });
 export const position = () => `id ${cursor}`;
 export const left = () => Math.max(0, EST_END - Math.max(START_ID, cursor));
 export const doneMsg = () => (cursor > END_ID ? `reached END_ID ${END_ID}` : `no jobs for ${END_STREAK} IDs past ${maxOk}`);
@@ -109,6 +111,7 @@ export function parseJob({ id, url, html, fetchedAt, $ }) {
   const date_updated = uaDate(body.match(new RegExp(`Оновлено ${UA_DATE.source}`)), fetchedAt);
   const date_estimated = estimateDate(id, anchors);
 
+  const form = applyForm($);
   return {
     id, url, title, company, company_slug, category, category_parent: crumbs.length > 1 ? crumbs[0] : null,
     is_active: html.includes('Ця вакансія зараз неактивна') ? 0 : 1, from_archive: 0,
@@ -124,6 +127,7 @@ export function parseJob({ id, url, html, fetchedAt, $ }) {
     recruiter_activity: body.match(/Активність рекрутера: (\S+)/)?.[1] ?? null,
     views: +(body.match(/(\d+) перегляд/)?.[1] ?? NaN) || null,
     applicants: +(body.match(/(\d+) відгук/)?.[1] ?? NaN) || null,
+    apply_form: form.form, apply_url: form.url,
     skills, skills_years, description: blockText($('.job-post__description')),
   };
 }

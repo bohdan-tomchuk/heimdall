@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
 import { renderCard } from './card.js';
-import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues } from './store.js';
+import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
   source TEXT NOT NULL, id INTEGER NOT NULL, url TEXT NOT NULL,
@@ -22,6 +22,7 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
 //       send(text) -> Promise. Returns counts for the log.
 export async function runPass({ source, app, raw, feed, fetchPage, parse, send, log = () => {} }) {
   app.exec(JOBS_DDL + ';' + LIVE_DDL);
+  ensureJobsColumns(app);
   raw.exec(RAW_DDL);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
   const known = (id) => app.prepare('SELECT 1 FROM live WHERE source = ? AND id = ? UNION ALL SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(source, id, source, id)
@@ -75,30 +76,35 @@ export async function runPass({ source, app, raw, feed, fetchPage, parse, send, 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { createFetcher, HEADERS } = await import('./net.js');
   const { sendMessage } = await import('./telegram.js');
-  const SOURCE = process.env.SOURCE ?? 'djinni';
   const { TELEGRAM_BOT_TOKEN: token, OWNER_CHAT_ID: chat } = process.env;
   if (!token || !chat) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
-  const drv = await import(`./drivers/${SOURCE}.js`);
-  drv.prepare?.();
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
-  const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   const raw = new DatabaseSync(process.env.RAW_DB ?? 'raw.db');
   for (const db of [app, raw]) db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
-  const stats = await runPass({
-    source: SOURCE, app, raw, log,
-    feed: async () => {
-      const res = await fetch(drv.feedUrl, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
-      const xml = await res.text();
-      if (!res.ok || drv.isBanned(xml)) throw new Error(`feed HTTP ${res.status}`); // whole pass fails; next timer tick retries
-      return drv.parseFeed(xml);
-    },
-    fetchPage: net.get,
-    parse: ({ id, url, html, fetchedAt }) => {
-      const j = drv.parseJob({ id, url, html, fetchedAt, $: cheerio.load(html) });
-      return Object.assign(j, classify(j));
-    },
-    send: (text) => sendMessage(token, chat, text),
-  });
-  log(`${SOURCE} pass:`, stats);
+  for (const source of (process.env.SOURCE ?? 'djinni,dou').split(',')) {
+    const drv = await import(`./drivers/${source}.js`);
+    drv.prepare?.();
+    const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
+    try {
+      const stats = await runPass({
+        source, app, raw, log,
+        feed: async () => {
+          const res = await fetch(drv.feedUrl, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
+          const xml = await res.text();
+          if (!res.ok || drv.isBanned(xml)) throw new Error(`feed HTTP ${res.status}`); // this source's pass fails; next timer tick retries
+          return drv.parseFeed(xml);
+        },
+        fetchPage: net.get,
+        parse: ({ id, url, html, fetchedAt }) => {
+          const j = drv.parseJob({ id, url, html, fetchedAt, $: cheerio.load(html) });
+          return Object.assign(j, classify(j));
+        },
+        send: (text) => sendMessage(token, chat, text),
+      });
+      log(`${source} pass:`, stats);
+    } catch (e) {
+      log(`${source} pass failed: ${e.message}`);
+    }
+  }
 }

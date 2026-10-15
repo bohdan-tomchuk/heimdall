@@ -14,7 +14,7 @@ export const COLS = ['source', 'id', 'url', 'title', 'company', 'company_slug', 
   'date_updated', 'date_estimated', 'ld_date_posted', 'valid_through', 'salary_raw', 'salary_min', 'salary_max', 'salary_currency',
   'salary_usd_min', 'salary_usd_max', 'salary_level', 'experience_years', 'experience_raw', 'experience_strict', 'work_format',
   'location', 'office', 'languages', 'employment', 'domain', 'company_type', 'test_task', 'badges', 'recruiter_activity', 'views', 'applicants',
-  'skills', 'skills_years', 'requirements_found', 'stack_tier', 'backend_hits', 'frontend_hits', 'grade', 'grade_source', 'in_export', 'description', 'fetched_at'];
+  'skills', 'skills_years', 'requirements_found', 'stack_tier', 'backend_hits', 'frontend_hits', 'grade', 'grade_source', 'in_export', 'description', 'fetched_at', 'apply_form', 'apply_url'];
 const INT_COLS = new Set(['is_active', 'from_archive', 'requirements_found', 'salary_min', 'salary_max', 'salary_usd_min', 'salary_usd_max', 'salary_level', 'experience_years',
   'experience_strict', 'test_task', 'views', 'applicants', 'in_export']);
 
@@ -22,3 +22,9 @@ export const JOBS_DDL = `CREATE TABLE IF NOT EXISTS jobs (${COLS.map((c) => (INT
 export const JOBS_INSERT = `INSERT OR REPLACE INTO jobs VALUES (${COLS.map(() => '?').join(', ')})`;
 const toSql = (v) => (v == null ? null : typeof v === 'object' ? JSON.stringify(v) : v);
 export const jobValues = (j) => COLS.map((c) => toSql(j[c]));
+
+// jobs tables created before a column was added to COLS get the new columns in place.
+export function ensureJobsColumns(db) {
+  const have = new Set(db.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name));
+  for (const c of COLS) if (!have.has(c)) db.exec(`ALTER TABLE jobs ADD COLUMN ${c}${INT_COLS.has(c) ? ' INTEGER' : ''}`);
+}

@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { runPass } from '../live.js';
 import { renderCard } from '../card.js';
-import { parseFeed } from '../drivers/djinni.js';
+import * as cheerio from 'cheerio';
+import * as djinni from '../drivers/djinni.js';
+import * as dou from '../drivers/dou.js';
 
 const SEGMENT = { stack_tier: 'high', grade: 'senior', is_active: 1 };
 function setup(pages) { // pages: id -> job fields, '404' or 'parked'
@@ -70,10 +72,40 @@ test('parked page is retried; 404 is dropped; jobs already in jobs/raw are not r
 
 test('card text escapes HTML and shows salary', () => {
   const j = { title: 'A <b> & B', company: 'X', url: 'https://x/?a=1&b=2', salary_min: 3000, salary_max: 4500, salary_currency: '$' };
-  A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\nhttps://x/?a=1&amp;b=2');
+  A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\nФорми немає — вакансія закрита\nhttps://x/?a=1&amp;b=2');
 });
 
 test('djinni feed parse', () => {
-  A.deepEqual(parseFeed('<item><link>https://djinni.co/jobs/852094-media-buyer-meta/</link></item><link>http://djinni.co/jobs/</link>'),
+  A.deepEqual(djinni.parseFeed('<item><link>https://djinni.co/jobs/852094-media-buyer-meta/</link></item><link>http://djinni.co/jobs/</link>'),
     [{ id: 852094, url: 'https://djinni.co/jobs/852094-media-buyer-meta/' }]);
+});
+
+const form = (drv, html) => drv.applyForm(cheerio.load(html));
+test('apply form detection: all four cases', () => {
+  A.deepEqual(form(djinni, '<form id="apply_form"><textarea name="message"></textarea></form>'), { form: 'djinni', url: null });
+  A.deepEqual(form(djinni, '<p>Ця вакансія зараз неактивна</p>'), { form: null, url: null });
+  A.deepEqual(form(dou, '<a class="replied" href="#apply">Відгукнутися</a>'), { form: 'dou_internal', url: null });
+  A.deepEqual(form(dou, '<a href="https://dou.ua/goto/vacancy/?url=https%3A%2F%2Facme.com%2Fjob">Відгукнутися</a>'),
+    { form: 'external', url: 'https://dou.ua/goto/vacancy/?url=https%3A%2F%2Facme.com%2Fjob' });
+  A.deepEqual(form(dou, '<div class="l-vacancy __inactive"></div>'), { form: null, url: null });
+});
+
+test('card shows form type, external link', () => {
+  const j = { title: 'T', company: 'X', salary_min: null, salary_max: null, url: 'u' };
+  A.match(renderCard({ ...j, apply_form: 'djinni' }), /Форма: Djinni/);
+  A.match(renderCard({ ...j, apply_form: 'dou_internal' }), /Форма: DOU/);
+  A.match(renderCard({ ...j, apply_form: 'external', apply_url: 'https://dou.ua/goto/vacancy/?a=1&b=2' }), /зовнішня[^]*goto\/vacancy\/\?a=1&amp;b=2/);
+});
+
+test('dou feed parse', () => {
+  A.deepEqual(dou.parseFeed('<item><link>https://jobs.dou.ua/companies/acme/vacancies/312345/?utm_source=jobsrss</link></item><link>https://jobs.dou.ua/vacancies/</link>'),
+    [{ id: 312345, url: 'https://jobs.dou.ua/companies/acme/vacancies/312345/' }]);
+});
+
+test('jobs table created before apply columns is upgraded', async () => {
+  const t = setup({ 1: SEGMENT });
+  t.app.exec('CREATE TABLE jobs (source TEXT, id INTEGER, PRIMARY KEY (source, id))');
+  t.d.feed = [item(1)];
+  await t.run();
+  A.ok(t.app.prepare('PRAGMA table_info(jobs)').all().some((c) => c.name === 'apply_form'));
 });

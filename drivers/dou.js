@@ -98,6 +98,16 @@ export async function next() {
 
 export const onSaved = () => {};
 export const isJob = (id, html) => html.includes('class="l-vacancy') && html.includes(`/vacancies/${id}/`);
+// Live mode: the general feed of newest vacancies -> [{ id, url }].
+export const feedUrl = 'https://jobs.dou.ua/vacancies/feeds/';
+export const parseFeed = (xml) => [...xml.matchAll(/<link>\s*(?:<!\[CDATA\[)?\s*(https:\/\/jobs\.dou\.ua\/companies\/[^/<\]]+\/vacancies\/(\d+)\/)[^<\]]*/g)].map((m) => ({ id: +m[2], url: m[1] }));
+// Apply form: redirect to the company site / ATS (dou.ua/goto/vacancy), DOU's own form (#apply link) or none (closed).
+export function applyForm($) {
+  const ext = $('a[href*="dou.ua/goto/vacancy"]').first().attr('href');
+  if (ext) return { form: 'external', url: ext };
+  if ($('a[href="#apply"]').length) return { form: 'dou_internal', url: null };
+  return { form: null, url: null };
+}
 export const isBanned = () => false; // ban page unknown; 403/429 go through the generic backoff
 // A 200 snapshot that isn't a vacancy page won't change on retry: don't pause the whole run over it.
 export const isPermanentMiss = (url) => url.startsWith('https://web.archive.org/');
@@ -111,7 +121,7 @@ let anchors = [];
 
 // Page date >= creation date, and most vacancies are never bumped, so the per-bucket minimum of page dates,
 // made monotonic from the right, tracks creation date by ID.
-export function prepare(rows) {
+export function prepare(rows = []) {
   const BUCKET = 500, min = new Map();
   for (const r of rows) {
     const d = uaDate(gunzipSync(r.html).toString('utf8').match(DATE_RE), r.fetched_at);
@@ -167,6 +177,7 @@ export function parseJob({ id, url, html, fetchedAt, $ }) {
   const req = requirements(description);
   const exp = experienceYears(req?.join('\n')) ?? experienceYears(description);
   const date_estimated = estimateDate(id, anchors);
+  const form = applyForm($);
   return {
     id, url, title,
     company: txt($('.b-compinfo .l-n a').first()) || null,
@@ -181,6 +192,7 @@ export function parseJob({ id, url, html, fetchedAt, $ }) {
     // Same buckets analyze.py uses for Djinni: "віддалено" alone = remote only.
     work_format: !location ? null : location === 'віддалено' ? 'Тільки віддалено' : /віддалено/.test(location) ? 'Офіс або віддалено' : 'Офіс',
     location,
+    apply_form: form.form, apply_url: form.url,
     skills: req ?? [], requirements_found: req ? 1 : 0, description,
   };
 }
