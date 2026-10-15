@@ -72,7 +72,7 @@ test('parked page is retried; 404 is dropped; jobs already in jobs/raw are not r
 
 test('card text escapes HTML and shows salary', () => {
   const j = { title: 'A <b> & B', company: 'X', url: 'https://x/?a=1&b=2', salary_min: 3000, salary_max: 4500, salary_currency: '$' };
-  A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\nФорми немає — вакансія закрита\nhttps://x/?a=1&amp;b=2');
+  A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\n\nФорми немає — вакансія закрита\nhttps://x/?a=1&amp;b=2');
 });
 
 test('djinni feed parse', () => {

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
 import { renderCard } from './card.js';
+import { facts, loadList } from './facts.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
@@ -19,8 +20,8 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
   PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
-//       send(text) -> Promise. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, fetchPage, parse, send, log = () => {} }) {
+//       lists: {target, agencies} Sets for Card marks; send(text) -> Promise. Returns counts for the log.
+export async function runPass({ source, app, raw, feed, fetchPage, parse, send, lists = {}, log = () => {} }) {
   app.exec(JOBS_DDL + ';' + LIVE_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
@@ -60,7 +61,7 @@ export async function runPass({ source, app, raw, feed, fetchPage, parse, send, 
       }
       if (state === 'ready') {
         const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(source, id);
-        await send(renderCard(j));
+        await send(renderCard(j, facts(j, app, lists)));
         move('sent');
         stats.sent++;
       }
@@ -81,6 +82,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   const raw = new DatabaseSync(process.env.RAW_DB ?? 'raw.db');
+  const lists = { target: loadList(process.env.TARGET_LIST ?? 'lists/target.txt'), agencies: loadList(process.env.AGENCY_LIST ?? 'lists/agencies.txt') };
   for (const db of [app, raw]) db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
   for (const source of (process.env.SOURCE ?? 'djinni,dou').split(',')) {
     const drv = await import(`./drivers/${source}.js`);
@@ -88,7 +90,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
     try {
       const stats = await runPass({
-        source, app, raw, log,
+        source, app, raw, lists, log,
         feed: async () => {
           const res = await fetch(drv.feedUrl, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
           const xml = await res.text();
