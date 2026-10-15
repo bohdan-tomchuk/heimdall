@@ -12,6 +12,7 @@ import { renderCard, renderDraft } from './card.js';
 import { facts, loadList } from './facts.js';
 import { findTwin } from './twin.js';
 import { assess } from './llm.js';
+import { companyInfo, COMPANY_DDL } from './company.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
@@ -47,10 +48,11 @@ export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMA
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {target, agencies} Sets for Card marks; send(text) -> Promise<{message_id}>;
+//       fetchText(url) -> Promise<html> (optional): company page/site loader for the Draft context;
 //       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass'; cv: CV text for the prompt;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', lists = {}, log = () => {} }) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL);
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', fetchText, lists = {}, log = () => {} }) {
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
@@ -88,7 +90,8 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
   // Calls the LLM and stores its answer. Returns false when the CLI failed (nothing stored: retried next pass).
   const runLlm = async (j) => {
     try {
-      const r = await assess(j, { run: llm, model, cv });
+      const company = fetchText ? await companyInfo(j, { app, fetchText }) : '';
+      const r = await assess(j, { run: llm, model, cv, company });
       app.prepare('INSERT OR REPLACE INTO assessments VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(j.source, j.id, r.model ?? null, r.promptVersion, r.raw, r.result && JSON.stringify(r.result), now());
       return true;
@@ -221,6 +224,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         parse: ({ id, url, html, fetchedAt }) => {
           const j = drv.parseJob({ id, url, html, fetchedAt, $: cheerio.load(html) });
           return Object.assign(j, classify(j));
+        },
+        fetchText: async (url) => {
+          const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.text();
         },
         llm: (prompt) => runCli(llmCmd, prompt),
         model: llmCmd,

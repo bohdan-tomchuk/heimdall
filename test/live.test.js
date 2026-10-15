@@ -198,7 +198,7 @@ test('LLM failure: Card goes with Facts, next pass edits Assessments in, no dupl
   A.equal(t.edits.length, 1);
   A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
   const row = t.app.prepare('SELECT * FROM assessments').get();
-  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v2'); A.ok(row.raw);
+  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v3'); A.ok(row.raw);
   A.equal(t.sent.length, 2); // the Draft, sent as its own message once the LLM answered
   A.match(t.sent[1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>/);
   await run();
@@ -245,4 +245,45 @@ test('Twin never calls the LLM', async () => {
   A.equal(t.edits.length, 1);
   A.equal(t.app.prepare("SELECT count(*) n FROM assessments WHERE source = 'dou'").get().n, 0);
   A.ok(n > 0 && n <= 2 * 2); // only the Djinni Card's own attempts (pending retries stop at the first failure)
+});
+
+const COMPANY_HTML = '<html><head><meta name="description" content="Acme builds payment rails"></head><body><main>About Acme <a href="https://acme.example/">site</a> <a href="https://www.linkedin.com/company/acme">in</a></main></body></html>';
+
+test('company info is fetched once per Publisher for 30 days and fed to the LLM', async () => {
+  const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC, company_slug: 'acme' }, 3: { ...SEGMENT, description: DESC, company_slug: 'acme' } });
+  const urls = [], prompts = [];
+  const fetchText = async (u) => { urls.push(u); return u.includes('acme.example') ? '<body>Payments platform for banks</body>' : COMPANY_HTML; };
+  const run = () => runPass({ ...t.deps(), llm: async (p) => { prompts.push(p); return answer(); }, model: 'fake', fetchText });
+  t.d.feed = [item(1)]; await run();
+  t.d.feed = [item(1), item(2)]; await run();
+  A.deepEqual(urls, ['https://djinni.co/jobs/company-acme/', 'https://acme.example/']);
+  A.match(prompts[0], /ІНФОРМАЦІЯ ПРО КОМПАНІЮ[\s\S]*Acme builds payment rails[\s\S]*Payments platform for banks/);
+  t.d.feed = [item(1), item(2), item(3)]; await run();
+  A.equal(urls.length, 2);
+  const { companyInfo } = await import('../company.js');
+  const j = { source: 'djinni', company_slug: 'acme' };
+  const again = (now) => companyInfo(j, { app: t.app, fetchText, now });
+  await again(Date.now() + 29 * 86_400_000);
+  A.equal(urls.length, 2);
+  await again(Date.now() + 31 * 86_400_000);
+  A.equal(urls.length, 4);
+});
+
+test('unreachable company site or page never blocks the Card and Draft', async () => {
+  const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC, company_slug: 'acme' } });
+  const run = (fetchText) => runPass({ ...t.deps(), llm: async () => answer(), model: 'fake', fetchText });
+  t.d.feed = [item(1)]; await run(async () => COMPANY_HTML);
+  t.d.feed = [item(1), item(2)];
+  await run(async (u) => { if (u.includes('acme.example')) throw new Error('down'); return COMPANY_HTML; });
+  A.equal(t.sent.length, 2); // Card + Draft
+  A.match(t.app.prepare('SELECT info FROM companies').get().info, /Acme builds payment rails/);
+});
+
+test('company page failure is not cached and the Card still goes', async () => {
+  const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC, company_slug: 'acme' } });
+  const run = () => runPass({ ...t.deps(), llm: async () => answer(), model: 'fake', fetchText: async () => { throw new Error('HTTP 503'); } });
+  t.d.feed = [item(1)]; await run();
+  t.d.feed = [item(1), item(2)]; await run();
+  A.equal(t.sent.length, 2);
+  A.equal(t.app.prepare('SELECT count(*) n FROM companies').get().n, 0);
 });

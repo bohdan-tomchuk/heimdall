@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-export const PROMPT_VERSION = 'assess-v2';
+export const PROMPT_VERSION = 'assess-v3';
 export const DEFAULT_CMD = 'gemini -p "" --output-format json';
 const PROMPT = readFileSync(new URL('./prompts/assess.md', import.meta.url), 'utf8');
 
@@ -77,10 +77,11 @@ export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 
 // One call (Assessments and Draft together), one retry on a failed validation. A CLI failure/timeout throws (the Card goes on without Assessments and
 // they are retried next pass); an answer that stays invalid returns result: null (the Card goes on without them for good).
-export async function assess(j, { run, model, cv = '', promptVersion = PROMPT_VERSION }) {
+export async function assess(j, { run, model, cv = '', company = '', promptVersion = PROMPT_VERSION }) {
   const [min, max] = draftLimits(j.source);
-  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max };
-  const prompt = PROMPT.replace(/\{\{(title|description|cv|min|max)\}\}/g, (_, k) => vars[k]); // one pass: placeholders inside inserted text stay literal
+  const block = company ? `=== ІНФОРМАЦІЯ ПРО КОМПАНІЮ ===\n${company}\n=== КІНЕЦЬ ІНФОРМАЦІЇ ===\n` : '';
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: block };
+  const prompt = PROMPT.replace(/\{\{(title|description|cv|min|max|company)\}\}/g, (_, k) => vars[k]); // one pass: placeholders inside inserted text stay literal
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     raw = await run(prompt);
