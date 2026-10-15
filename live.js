@@ -19,10 +19,14 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
   discovered_at TEXT NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
+export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer silence may have lost Vacancies
+export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMARY KEY, ok_at TEXT NOT NULL) WITHOUT ROWID';
+
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
+//       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {target, agencies} Sets for Card marks; send(text) -> Promise. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, fetchPage, parse, send, lists = {}, log = () => {} }) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL);
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, lists = {}, log = () => {} }) {
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
@@ -33,7 +37,21 @@ export async function runPass({ source, app, raw, feed, fetchPage, parse, send, 
   const setState = app.prepare('UPDATE live SET state = ? WHERE source = ? AND id = ?');
   const stats = { discovered: 0, sent: 0, failed: 0 };
 
-  for (const { id, url } of await feed()) {
+  const items = [...await feed()];
+  const lastOk = app.prepare('SELECT ok_at FROM live_pass WHERE source = ?').get(source)?.ok_at
+    ?? app.prepare('SELECT max(discovered_at) AS t FROM live WHERE source = ?').get(source).t;
+  let complete = true; // the gap (if any) is closed: only then does this pass count as a success
+  if (catchup && lastOk && Date.now() - Date.parse(lastOk) > GAP_MS) {
+    try {
+      const lastId = app.prepare('SELECT max(id) AS m FROM live WHERE source = ?').get(source).m ?? 0;
+      items.push(...await catchup({ lastId, feed: items }));
+    } catch (e) {
+      complete = false;
+      items.length = 0; // discovering feed items alone would move lastId past the gap
+      log(`${source} catch-up failed, retrying next pass: ${e.message}`);
+    }
+  }
+  for (const { id, url } of items) {
     if (known(id)) continue;
     addLive.run(source, id, url, 'discovered', +first, now());
     stats.discovered++;
@@ -70,6 +88,7 @@ export async function runPass({ source, app, raw, feed, fetchPage, parse, send, 
       log(`${source} ${id} stuck at ${state}: ${e.message}`);
     }
   }
+  if (complete) app.prepare('INSERT OR REPLACE INTO live_pass VALUES (?, ?)').run(source, now());
   return stats;
 }
 
@@ -91,6 +110,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try {
       const stats = await runPass({
         source, app, raw, lists, log,
+        catchup: async ({ lastId, feed }) => {
+          if (drv.catchupItems) return drv.catchupItems({ lastId, feed }); // derived from ids alone, no request
+          const res = await fetch(drv.sitemapUrl, { headers: HEADERS, signal: AbortSignal.timeout(60_000) });
+          if (!res.ok) throw new Error(`sitemap HTTP ${res.status}`);
+          return drv.parseSitemap(await res.text(), lastId);
+        },
         feed: async () => {
           const res = await fetch(drv.feedUrl, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
           const xml = await res.text();

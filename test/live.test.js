@@ -15,6 +15,7 @@ function setup(pages) { // pages: id -> job fields, '404' or 'parked'
   const deps = () => ({
     source: 'djinni', app, raw,
     feed: async () => d.feed,
+    catchup: async (c) => { if (d.catchupFail) throw new Error('sitemap 429'); return djinni.catchupItems(c); },
     fetchPage: async (id, url) => {
       d.fetches++;
       const p = pages[id];
@@ -108,4 +109,45 @@ test('jobs table created before apply columns is upgraded', async () => {
   t.d.feed = [item(1)];
   await t.run();
   A.ok(t.app.prepare('PRAGMA table_info(jobs)').all().some((c) => c.name === 'apply_form'));
+});
+
+const HOURS = 3600e3;
+const ago = (t, h) => t.app.prepare('UPDATE live_pass SET ok_at = ?').run(new Date(Date.now() - h * HOURS).toISOString());
+
+test('gap > 2h: catch-up finds Vacancies missing from the feed, Cards without duplicates', async () => {
+  const t = setup({ 1: SEGMENT, 2: SEGMENT, 3: SEGMENT, 4: SEGMENT, 5: SEGMENT });
+  t.d.feed = [item(1)]; await t.run();
+  ago(t, 3);
+  t.d.feed = [item(5)]; // 2, 3, 4 scrolled out of the feed during the downtime
+  await t.run(); await t.run();
+  A.deepEqual(t.sent.map((x) => x.match(/T\d/)[0]).sort(), ['T2', 'T3', 'T4', 'T5']);
+  A.equal(t.app.prepare('SELECT count(*) n FROM jobs').get().n, 5);
+});
+
+test('no catch-up when the last pass was recent', async () => {
+  const t = setup({ 1: SEGMENT, 2: SEGMENT, 5: SEGMENT });
+  t.d.feed = [item(1)]; await t.run();
+  ago(t, 1);
+  t.d.feed = [item(5)]; await t.run();
+  A.equal(t.d.fetches, 2);
+});
+
+test('failed catch-up or banned pages: pass survives, nothing marked processed, retried later', async () => {
+  const t = setup({ 1: SEGMENT, 2: 'parked', 3: SEGMENT });
+  t.d.feed = [item(1)]; await t.run();
+  ago(t, 3);
+  const before = t.app.prepare('SELECT ok_at FROM live_pass').get().ok_at;
+  t.d.feed = [item(3)]; t.d.catchupFail = true;
+  await t.run();
+  A.equal(t.app.prepare('SELECT ok_at FROM live_pass').get().ok_at, before); // gap still open
+  t.d.catchupFail = false;
+  await t.run();
+  A.equal(t.app.prepare('SELECT state FROM live WHERE id = 2').get().state, 'discovered'); // 429/5xx: parked, not done
+  A.equal(t.sent.length, 1);
+});
+
+test('catch-up sources: djinni id range, dou sitemap', () => {
+  A.deepEqual(djinni.catchupItems({ lastId: 10, feed: [{ id: 13 }, { id: 11 }] }).map((x) => x.id), [12]);
+  const xml = '<loc>https://jobs.dou.ua/companies/a/vacancies/300001/</loc><loc>https://jobs.dou.ua/companies/b/vacancies/300005/</loc><loc>https://jobs.dou.ua/companies/</loc>';
+  A.deepEqual(dou.parseSitemap(xml, 300001), [{ id: 300005, url: 'https://jobs.dou.ua/companies/b/vacancies/300005/' }]);
 });

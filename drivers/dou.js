@@ -101,6 +101,11 @@ export const isJob = (id, html) => html.includes('class="l-vacancy') && html.inc
 // Live mode: the general feed of newest vacancies -> [{ id, url }].
 export const feedUrl = 'https://jobs.dou.ua/vacancies/feeds/';
 export const parseFeed = (xml) => [...xml.matchAll(/<link>\s*(?:<!\[CDATA\[)?\s*(https:\/\/jobs\.dou\.ua\/companies\/[^/<\]]+\/vacancies\/(\d+)\/)[^<\]]*/g)].map((m) => ({ id: +m[2], url: m[1] }));
+// Gap catch-up: active vacancies from sitemap-vacancies.xml newer than the newest known id.
+export const sitemapUrl = 'https://jobs.dou.ua/sitemap-vacancies.xml';
+export const parseSitemap = (xml, lastId) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)]
+  .map(([, u]) => u.match(VAC)).filter((m) => m && +m[2] > lastId)
+  .map((m) => ({ id: +m[2], url: `https://jobs.dou.ua/companies/${m[1]}/vacancies/${m[2]}/` }));
 // Apply form: redirect to the company site / ATS (dou.ua/goto/vacancy), DOU's own form (#apply link) or none (closed).
 export function applyForm($) {
   const ext = $('a[href*="dou.ua/goto/vacancy"]').first().attr('href');

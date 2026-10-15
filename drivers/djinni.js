@@ -34,6 +34,16 @@ export const isBanned = (html) => html.length < 500 && html.includes('has been b
 // Live mode: the general feed of newest jobs (all categories, ~100 items) -> [{ id, url }].
 export const feedUrl = 'https://djinni.co/jobs/rss/';
 export const parseFeed = (xml) => [...xml.matchAll(/<link>(https:\/\/djinni\.co\/jobs\/(\d+)-[^<]*)<\/link>/g)].map((m) => ({ id: +m[2], url: m[1] }));
+// Gap catch-up: Djinni ids are dense, so everything between the newest known id and the feed's newest id that the feed doesn't show.
+export function catchupItems({ lastId, feed }) {
+  const inFeed = new Set(feed.map((f) => f.id));
+  const newest = Math.max(0, ...inFeed);
+  const out = [];
+  for (let id = lastId + 1; id <= newest; id++) {
+    if (!inFeed.has(id)) out.push({ id, url: `https://djinni.co/jobs/${id}-x/` });
+  }
+  return out;
+}
 export const isPermanentMiss = () => false;
 // Apply form: Djinni's own form (#apply_form) or none (closed).
 export const applyForm = ($) => ($('#apply_form').length ? { form: 'djinni', url: null } : { form: null, url: null });
