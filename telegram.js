@@ -19,11 +19,28 @@ export async function sendMessage(token, chatId, text, extra = {}) {
 }
 
 // Editing a Card to the text it already has is a no-op, not an error (a crash between edit and state update repeats the edit).
-export async function editMessageText(token, chatId, messageId, text) {
-  const r = await call(token, 'editMessageText', { chat_id: chatId, message_id: messageId, text });
+export async function editMessageText(token, chatId, messageId, text, extra = {}) {
+  const r = await call(token, 'editMessageText', { chat_id: chatId, message_id: messageId, text, ...extra });
   if (!r.res.ok || !r.j.ok) {
     if (/message is not modified/.test(r.j.description ?? '')) return null;
     throw failure(r);
   }
   return r.j.result;
+}
+
+export async function answerCallbackQuery(token, id) {
+  await call(token, 'answerCallbackQuery', { callback_query_id: id });
+}
+
+// Long poll: the request outlives `timeout` seconds of silence on Telegram's side, so the client timeout is longer.
+export async function getUpdates(token, offset, timeout = 30) {
+  const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ offset, timeout, allowed_updates: ['message', 'callback_query'] }),
+    signal: AbortSignal.timeout((timeout + 15) * 1000),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.ok) throw new Error(`telegram ${res.status}: ${j.description ?? 'no body'}`);
+  return j.result;
 }

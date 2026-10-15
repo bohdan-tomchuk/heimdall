@@ -100,3 +100,6 @@ export function renderPackage(j, result, profile) {
     field('Посилання', profile.links.join('\n')),
   ].filter(Boolean).join('\n\n');
 }
+
+// The 🔁 button under a Card; callback_data carries the Vacancy key.
+export const cardMarkup = (source, id) => ({ reply_markup: { inline_keyboard: [[{ text: '🔁', callback_data: `rd:${source}:${id}` }]] } });

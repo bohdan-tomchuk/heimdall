@@ -8,7 +8,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
-import { renderCard, renderDraft, renderPackage } from './card.js';
+import { renderCard, renderDraft, renderPackage, cardMarkup } from './card.js';
 import { facts, loadList } from './facts.js';
 import { loadProfile } from './profile.js';
 import { findTwin } from './twin.js';
@@ -140,10 +140,10 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
         const twin = findTwin(j, twinCandidates(j));
         if (twin) {
           app.prepare('INSERT OR IGNORE INTO card_twins VALUES (?, ?, ?, ?)').run(twin.source, twin.id, source, id);
-          await edit(twin.message_id, cardText(twin));
+          await edit(twin.message_id, cardText(twin), cardMarkup(twin.source, twin.id));
         } else {
           if (llm) await runLlm(j);
-          const msg = await send(cardText(j));
+          const msg = await send(cardText(j), cardMarkup(source, id));
           app.prepare('INSERT OR REPLACE INTO cards VALUES (?, ?, ?)').run(source, id, msg?.message_id ?? 0);
           stats.sent++;
         }
@@ -161,7 +161,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
     for (const j of pending) {
       if (!await runLlm(j)) break; // CLI down or out of quota: stop, no point hammering it
       try {
-        await edit(j.message_id, cardText(j));
+        await edit(j.message_id, cardText(j), cardMarkup(j.source, j.id));
         stats.assessed = (stats.assessed ?? 0) + 1;
       } catch (e) {
         stats.failed++;
@@ -259,8 +259,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         model: llmCmd,
         cv,
         loadProfile: () => loadProfile(process.env.PROFILE_FILE ?? 'profile.json'),
-        send: (text) => sendMessage(token, chat, text),
-        edit: (messageId, text) => editMessageText(token, chat, messageId, text),
+        send: (text, extra) => sendMessage(token, chat, text, extra),
+        edit: (messageId, text, extra) => editMessageText(token, chat, messageId, text, extra),
       });
       log(`${source} pass:`, stats);
     } catch (e) {

@@ -1,0 +1,15 @@
+[Unit]
+Description=Djinni live-mode bot (Draft regeneration, Telegram long-poll)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/djinni
+ExecStart=/usr/bin/node bot.js
+EnvironmentFile=/opt/djinni/bot.env
+# Long-lived: restart after any exit, including a crash.
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
