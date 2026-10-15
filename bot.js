@@ -8,6 +8,8 @@ import { companyInfo, COMPANY_DDL } from './company.js';
 import { renderDraft, reasonMarkup } from './card.js';
 import { APPLICATION_DDL, REASONS, apply, dismiss, styleSamples, rememberFinalPrompt, finalPromptOf, saveFinalText } from './applications.js';
 
+export const STATE_DDL = 'CREATE TABLE IF NOT EXISTS bot_state (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID';
+
 export const REDRAFT_DDL = `CREATE TABLE IF NOT EXISTS redrafts (
   source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL PRIMARY KEY,
   draft TEXT NOT NULL, comment TEXT, model TEXT, prompt_version TEXT NOT NULL, raw TEXT, created_at TEXT NOT NULL)`;
@@ -89,8 +91,8 @@ export async function handleUpdate(update, { app, owner, send, answer, llm, mode
   return true;
 }
 
-export async function poll({ getUpdates, handle, log, signal }) {
-  let offset = 0;
+// `offset` + `saveOffset` let a restart resume where it stopped: Telegram redelivers every update it was not told to skip.
+export async function poll({ getUpdates, handle, log, signal, offset = 0, saveOffset = () => {} }) {
   while (!signal?.aborted) {
     let updates;
     try {
@@ -103,6 +105,7 @@ export async function poll({ getUpdates, handle, log, signal }) {
     for (const u of updates) {
       offset = u.update_id + 1;
       try { await handle(u); } catch (e) { log(`update ${u.update_id} failed: ${e.message}`); }
+      saveOffset(offset);
     }
   }
 }
@@ -121,7 +124,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   app.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
-  app.exec(REDRAFT_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
+  app.exec(STATE_DDL + ';' + REDRAFT_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
   const deps = {
     app, owner, cv, log, model: llmCmd,
     send: (text, extra) => sendMessage(token, owner, text, extra),
@@ -134,5 +137,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     },
   };
   log('bot started');
-  await poll({ getUpdates: (offset) => getUpdates(token, offset), handle: (u) => handleUpdate(u, deps), log });
+  const saved = app.prepare("SELECT v FROM bot_state WHERE k = 'offset'").get();
+  await poll({
+    getUpdates: (offset) => getUpdates(token, offset), handle: (u) => handleUpdate(u, deps), log,
+    offset: saved ? +saved.v : 0,
+    saveOffset: (o) => app.prepare("INSERT OR REPLACE INTO bot_state VALUES ('offset', ?)").run(String(o)),
+  });
 }

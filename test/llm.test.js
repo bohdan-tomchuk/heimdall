@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { validate, DRAFT_LIMITS, assess, answerText } from '../llm.js';
+import { validate, DRAFT_LIMITS, assess, answerText, runCli } from '../llm.js';
 
 const TEXT = 'We are stabilizing and improving our MVP. Node.js, 5 years.';
 const good = () => ({
@@ -72,4 +72,14 @@ test('external form demands Submission Package answers', () => {
   A.equal(ext({ intro: 'a' }).reason, 'missing answers');
   A.equal(ext(undefined).reason, 'missing answers');
   A.ok(validate(JSON.stringify({ ...good(), draft: 'x'.repeat(600) }), TEXT, 'djinni').ok);
+});
+
+test('runCli runs in an empty throwaway directory without our secrets', async () => {
+  process.env.TELEGRAM_BOT_TOKEN = 'secret';
+  const out = await runCli(`node -e "console.log(process.cwd() + '|' + (process.env.TELEGRAM_BOT_TOKEN ?? 'none') + '|' + require('fs').readdirSync('.').length)"`, '');
+  delete process.env.TELEGRAM_BOT_TOKEN;
+  const [cwd, token, files] = out.trim().split('|');
+  A.notEqual(cwd, process.cwd());
+  A.equal(token, 'none');
+  A.equal(files, '0');
 });

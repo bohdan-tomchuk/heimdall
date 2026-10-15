@@ -1,6 +1,8 @@
 // LLM via an external CLI (LLM_CMD reads the prompt on stdin, prints the answer). Assessments = section C of VACANCY_GUIDE.md.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export const PROMPT_VERSION = 'assess-v4';
 export const DEFAULT_CMD = 'gemini -p "" --output-format json';
@@ -16,9 +18,19 @@ export const DRAFT_LIMITS = { djinni: [500, 900], dou: [800, 1200] };
 const draftLimits = (source) => DRAFT_LIMITS[source] ?? DRAFT_LIMITS.djinni;
 const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation', 'chaos_markers', 'missing'];
 
-export function runCli(cmd, prompt, timeoutMs = 120_000) {
+// Vacancy text is untrusted input to an agentic CLI: run it in an empty throwaway directory (not next to the databases) without our secrets.
+// Disabling the CLI's tools and a separate system user are the server's job (ticket 10).
+const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OWNER_CHAT_ID', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'];
+const cliEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.includes(k)));
+
+export async function runCli(cmd, prompt, timeoutMs = 120_000) {
+  const cwd = mkdtempSync(join(tmpdir(), 'llm-'));
+  try { return await spawnCli(cmd, prompt, timeoutMs, cwd); } finally { rmSync(cwd, { recursive: true, force: true }); }
+}
+
+function spawnCli(cmd, prompt, timeoutMs, cwd) {
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, { shell: true, stdio: ['pipe', 'pipe', 'pipe'], timeout: timeoutMs, killSignal: 'SIGKILL' });
+    const p = spawn(cmd, { shell: true, cwd, env: cliEnv(), stdio: ['pipe', 'pipe', 'pipe'], timeout: timeoutMs, killSignal: 'SIGKILL' });
     let out = '', err = '';
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { err += d; });

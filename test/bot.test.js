@@ -91,6 +91,17 @@ test('poll confirms offsets and survives handler and fetch errors', async () => 
   A.deepEqual(offsets, [0, 7, 7]);
 });
 
+test('poll resumes from a saved offset and saves it after each update', async () => {
+  const ac = new AbortController(), offsets = [], saved = [];
+  await poll({
+    signal: ac.signal, log: () => {}, offset: 40, saveOffset: (o) => saved.push(o),
+    getUpdates: async (o) => { offsets.push(o); ac.abort(); return [{ update_id: 40 }, { update_id: 41 }]; },
+    handle: async () => {},
+  });
+  A.deepEqual(offsets, [40]);
+  A.deepEqual(saved, [41, 42]);
+});
+
 test('cardMarkup carries the 🔁 button with the Vacancy key', () => {
   A.equal(cardMarkup('dou', 3).reply_markup.inline_keyboard[0][0].callback_data, 'rd:dou:3');
 });

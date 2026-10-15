@@ -1,0 +1,9 @@
+[Unit]
+Description=Djinni nightly backup schedule
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Kyiv
+Persistent=true
+
+[Install]
+WantedBy=timers.target
