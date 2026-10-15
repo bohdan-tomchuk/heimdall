@@ -1,4 +1,5 @@
 // Vacancy Card text for Telegram (HTML parse mode). Minimal: title, publisher, salary, apply form, link.
+import { salaryFor } from './profile.js';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 
@@ -81,3 +82,21 @@ export function renderCard(j, f, twins = [], assessments = null) {
 
 // The Draft goes as its own message, so one tap on the <pre> block copies exactly the text to paste.
 export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<pre>${esc(draft)}</pre>`;
+
+// External apply forms: everything to paste into ATS fields in one message. Fixed fields come from the Profile verbatim.
+export function renderPackage(j, result, profile) {
+  const field = (label, value) => `<b>${esc(label)}</b>\n<pre>${esc(value)}</pre>`;
+  return [
+    `<b>Пакет подачі</b>\n${esc(cap(j.title, 150))}`,
+    field('Чернетка', result.draft),
+    field('Intro', result.answers.intro),
+    field('Чому ми', result.answers.why_us),
+    field('Очікувана зарплата', salaryFor(profile, j.grade)),
+    field('Notice period', profile.notice_period),
+    field('Англійська', profile.english),
+    field('Локація', profile.location),
+    profile.status && field('Статус', profile.status),
+    field('Формат', profile.format),
+    field('Посилання', profile.links.join('\n')),
+  ].filter(Boolean).join('\n\n');
+}

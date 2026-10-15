@@ -8,8 +8,9 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
-import { renderCard, renderDraft } from './card.js';
+import { renderCard, renderDraft, renderPackage } from './card.js';
 import { facts, loadList } from './facts.js';
+import { loadProfile } from './profile.js';
 import { findTwin } from './twin.js';
 import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
@@ -27,6 +28,9 @@ export const CARD_DDL = `CREATE TABLE IF NOT EXISTS cards (
   source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS drafts (
+  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+  PRIMARY KEY (source, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS packages (
   source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS card_twins (
@@ -48,10 +52,11 @@ export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMA
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {target, agencies} Sets for Card marks; send(text) -> Promise<{message_id}>;
+//       loadProfile() -> Profile (optional): throws when profile.json is missing; the Submission Package is then skipped, Card and Draft go on;
 //       fetchText(url) -> Promise<html> (optional): company page/site loader for the Draft context;
 //       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass'; cv: CV text for the prompt;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', fetchText, lists = {}, log = () => {} }) {
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
   app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
@@ -180,6 +185,26 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       log(`${source} ${d.id} Draft send failed: ${e.message}`);
     }
   }
+  // External apply forms also get a Submission Package message after the Draft; without profile.json it waits (logged), nothing else is held back.
+  const unpackaged = loadProfile ? app.prepare(`SELECT j.*, a.result FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
+    JOIN assessments a ON a.source = c.source AND a.id = c.id
+    WHERE c.source = ? AND c.message_id != 0 AND j.apply_form = 'external' AND a.result IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM packages p WHERE p.source = c.source AND p.id = c.id) ORDER BY c.id`).all(source)
+    .map((j) => ({ j, result: JSON.parse(j.result) })).filter((p) => p.result.answers) : [];
+  let profile = null;
+  if (unpackaged.length) {
+    try { profile = loadProfile(); } catch (e) { log(`${source} Submission Package skipped: ${e.message}`); }
+  }
+  for (const { j, result } of profile ? unpackaged : []) {
+    try {
+      const msg = await send(renderPackage(j, result, profile));
+      app.prepare('INSERT OR REPLACE INTO packages VALUES (?, ?, ?)').run(source, j.id, msg?.message_id ?? 0);
+      stats.packages = (stats.packages ?? 0) + 1;
+    } catch (e) {
+      stats.failed++;
+      log(`${source} ${j.id} Package send failed: ${e.message}`);
+    }
+  }
   if (complete) app.prepare('INSERT OR REPLACE INTO live_pass VALUES (?, ?)').run(source, now());
   return stats;
 }
@@ -233,6 +258,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         llm: (prompt) => runCli(llmCmd, prompt),
         model: llmCmd,
         cv,
+        loadProfile: () => loadProfile(process.env.PROFILE_FILE ?? 'profile.json'),
         send: (text) => sendMessage(token, chat, text),
         edit: (messageId, text) => editMessageText(token, chat, messageId, text),
       });

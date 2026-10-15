@@ -65,3 +65,11 @@ test('prompt gets CV, limits and vacancy; placeholders inside the vacancy text s
   await assess({ source: 'dou', title: 'T', description: 'see {{cv}}' }, { run: async (p) => { prompt = p; return JSON.stringify({ ...good(), draft: 'x'.repeat(900), evidence: {} }); }, model: 'm', cv: 'MY CV' });
   A.match(prompt, /MY CV/); A.match(prompt, /від 800 до 1200/); A.match(prompt, /see \{\{cv\}\}/);
 });
+
+test('external form demands Submission Package answers', () => {
+  const ext = (answers) => validate(JSON.stringify({ ...good(), draft: 'x'.repeat(600), answers }), TEXT, 'djinni', true);
+  A.ok(ext({ intro: 'a', why_us: 'b' }).ok);
+  A.equal(ext({ intro: 'a' }).reason, 'missing answers');
+  A.equal(ext(undefined).reason, 'missing answers');
+  A.ok(validate(JSON.stringify({ ...good(), draft: 'x'.repeat(600) }), TEXT, 'djinni').ok);
+});

@@ -198,7 +198,7 @@ test('LLM failure: Card goes with Facts, next pass edits Assessments in, no dupl
   A.equal(t.edits.length, 1);
   A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
   const row = t.app.prepare('SELECT * FROM assessments').get();
-  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v3'); A.ok(row.raw);
+  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v4'); A.ok(row.raw);
   A.equal(t.sent.length, 2); // the Draft, sent as its own message once the LLM answered
   A.match(t.sent[1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>/);
   await run();
@@ -286,4 +286,40 @@ test('company page failure is not cached and the Card still goes', async () => {
   t.d.feed = [item(1), item(2)]; await run();
   A.equal(t.sent.length, 2);
   A.equal(t.app.prepare('SELECT count(*) n FROM companies').get().n, 0);
+});
+
+const PROFILE = {
+  salary: { middle: '$3500–4500', senior: '$5000–6500' }, notice_period: '2 weeks', english: 'B2',
+  location: 'Kyiv', status: 'b2b', format: 'remote', links: ['https://github.com/me'],
+};
+const EXTERNAL = { ...SEGMENT, description: DESC, apply_form: 'external', apply_url: 'https://ats.example/apply' };
+const answerExt = () => JSON.stringify({ ...JSON.parse(answer()), answers: { intro: 'Hi, I build Node.js.', why_us: 'Because MVP.' } });
+
+for (const [grade, want] of [['middle', '$3500–4500'], ['senior', '$5000–6500'], ['middle/senior', '$5000–6500']]) {
+  test(`Submission Package for ${grade} carries the Profile salary, only for external forms`, async () => {
+    const t = setup({ 1: SEGMENT, 2: { ...EXTERNAL, grade }, 3: { ...EXTERNAL, apply_form: 'djinni', grade } });
+    const run = () => runPass({ ...t.deps(), llm: async (p) => (p.includes('"answers"') ? answerExt() : answer()), model: 'fake', loadProfile: () => PROFILE });
+    t.d.feed = [item(1)]; await run();
+    t.d.feed = [item(1), item(2), item(3)]; await run(); await run();
+    const pkgs = t.sent.filter((s) => s.startsWith('<b>Пакет подачі'));
+    A.equal(pkgs.length, 1);
+    A.match(pkgs[0], new RegExp(`Очікувана зарплата</b>\\n<pre>${want.replace("$", "\\$")}</pre>`));
+    A.match(pkgs[0], /Intro<\/b>\n<pre>Hi, I build Node\.js\.<\/pre>/);
+    A.match(pkgs[0], /Notice period<\/b>\n<pre>2 weeks<\/pre>/);
+    A.match(pkgs[0], /d{600}/);
+  });
+}
+
+test('missing profile.json: error in the log, Card and Draft still go, Package follows once the Profile appears', async () => {
+  const t = setup({ 1: SEGMENT, 2: EXTERNAL });
+  const logs = []; let profile = false;
+  const run = () => runPass({ ...t.deps(), llm: async (p) => (p.includes('"answers"') ? answerExt() : answer()), model: 'fake', log: (m) => logs.push(m),
+    loadProfile: () => { if (!profile) throw new Error('profile not found at profile.json'); return PROFILE; } });
+  t.d.feed = [item(1)]; await run();
+  t.d.feed = [item(1), item(2)]; await run();
+  A.equal(t.sent.length, 2); // Card + Draft
+  A.ok(logs.some((l) => /Submission Package skipped: profile not found/.test(l)));
+  profile = true; await run();
+  A.equal(t.sent.length, 3);
+  A.match(t.sent[2], /^<b>Пакет подачі/);
 });
