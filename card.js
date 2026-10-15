@@ -39,7 +39,7 @@ function factLines(j, f) {
   return lines;
 }
 
-export function renderCard(j, f) {
+export function renderCard(j, f, twins = []) {
   const head = [j.work_format, j.grade, english(j)].filter(Boolean).join(' · ');
   const marks = f ? [f.isTarget && '⭐ Цільова компанія', f.isAgency && '🏢 Агенція'].filter(Boolean) : [];
   const sourceName = SOURCES[j.source] ?? j.source;
@@ -51,6 +51,7 @@ export function renderCard(j, f) {
     f ? `\n<b>Факти</b>\n${factLines(j, f).map(esc).join('\n')}` : esc(salaryText(j)),
     `\n${esc(formText(j))}`,
     esc(cap(j.url ?? '', 250)),
+    ...twins.map((t) => `\n${esc(`також на ${SOURCES[t.source] ?? t.source}`)}: ${esc(cap(t.url ?? '', 250))}\n${esc(formText(t))}`),
   ].filter(Boolean);
   return lines.join('\n');
 }

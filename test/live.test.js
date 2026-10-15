@@ -11,9 +11,9 @@ import * as dou from '../drivers/dou.js';
 const SEGMENT = { stack_tier: 'high', grade: 'senior', is_active: 1 };
 function setup(pages) { // pages: id -> job fields, '404' or 'parked'
   const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
-  const sent = [], d = { feed: [], tgFail: false, fetches: 0 };
+  const sent = [], edits = [], d = { feed: [], tgFail: false, fetches: 0 };
   const deps = () => ({
-    source: 'djinni', app, raw,
+    source: d.source ?? 'djinni', app, raw,
     feed: async () => d.feed,
     catchup: async (c) => { if (d.catchupFail) throw new Error('sitemap 429'); return djinni.catchupItems(c); },
     fetchPage: async (id, url) => {
@@ -23,9 +23,10 @@ function setup(pages) { // pages: id -> job fields, '404' or 'parked'
       return p === '404' ? { status: 404, url } : { status: 200, url, html: JSON.stringify(p) };
     },
     parse: ({ id, url, html }) => ({ id, url, title: `T${id}`, company: 'Acme', salary_min: null, salary_max: null, ...JSON.parse(html) }),
-    send: async (t) => { if (d.tgFail) throw new Error('tg down'); sent.push(t); },
+    send: async (t) => { if (d.tgFail) throw new Error('tg down'); sent.push(t); return { message_id: 100 + sent.length }; },
+    edit: async (mid, t) => { if (d.tgFail) throw new Error('tg down'); edits.push([mid, t]); },
   });
-  return { app, raw, sent, d, run: () => runPass(deps()) };
+  return { app, raw, sent, edits, d, run: () => runPass(deps()) };
 }
 const item = (id) => ({ id, url: `https://djinni.co/jobs/${id}-x/` });
 
@@ -150,4 +151,27 @@ test('catch-up sources: djinni id range, dou sitemap', () => {
   A.deepEqual(djinni.catchupItems({ lastId: 10, feed: [{ id: 13 }, { id: 11 }] }).map((x) => x.id), [12]);
   const xml = '<loc>https://jobs.dou.ua/companies/a/vacancies/300001/</loc><loc>https://jobs.dou.ua/companies/b/vacancies/300005/</loc><loc>https://jobs.dou.ua/companies/</loc>';
   A.deepEqual(dou.parseSitemap(xml, 300001), [{ id: 300005, url: 'https://jobs.dou.ua/companies/b/vacancies/300005/' }]);
+});
+
+const JD = 'Senior Fullstack Node.js developer: TypeScript, PostgreSQL, React, AWS, Docker, CI/CD, mentoring, code review, remote, paid vacation, insurance.';
+const TWINABLE = { ...SEGMENT, description: JD, date: new Date().toISOString().slice(0, 10), title: 'Senior Fullstack Node.js Developer' };
+
+test('Twin on another Source edits the existing Card: no new Card, once, and survives Telegram failure', async () => {
+  const t = setup({ 1: TWINABLE, 2: TWINABLE, 3: SEGMENT });
+  t.d.feed = [item(3)]; await t.run();
+  t.d.feed = [item(1)]; await t.run();
+  A.equal(t.sent.length, 1);
+  t.d.source = 'dou';
+  t.d.feed = [{ id: 2, url: 'https://jobs.dou.ua/companies/x/vacancies/2/' }]; await t.run(); // first DOU pass is silent
+  A.equal(t.edits.length, 0);
+  t.app.prepare("UPDATE live SET state = 'ready', silent = 0 WHERE source = 'dou' AND id = 2").run();
+  t.d.tgFail = true; await t.run();
+  A.equal(t.edits.length, 0);
+  t.d.tgFail = false; await t.run(); await t.run();
+  A.equal(t.sent.length, 1);
+  A.equal(t.edits.length, 1);
+  A.equal(t.edits[0][0], 101);
+  A.match(t.edits[0][1], /Senior Fullstack/);
+  A.match(t.edits[0][1], /Acme · Djinni/);
+  A.match(t.edits[0][1], /також на DOU: https:\/\/jobs\.dou\.ua\/companies\/x\/vacancies\/2\//);
 });

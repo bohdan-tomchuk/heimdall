@@ -10,6 +10,7 @@ import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
 import { renderCard } from './card.js';
 import { facts, loadList } from './facts.js';
+import { findTwin } from './twin.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
@@ -19,14 +20,25 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
   discovered_at TEXT NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
+// A sent Card's Telegram message, and the Twins folded into it ("also on <Source>").
+export const CARD_DDL = `CREATE TABLE IF NOT EXISTS cards (
+  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+  PRIMARY KEY (source, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS card_twins (
+  card_source TEXT NOT NULL, card_id INTEGER NOT NULL, source TEXT NOT NULL, id INTEGER NOT NULL,
+  PRIMARY KEY (source, id)) WITHOUT ROWID`;
+
+const TWIN_DAYS = 30; // Twin candidates: Segment Vacancies with a Card from the last 30 days
+
 export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer silence may have lost Vacancies
 export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMARY KEY, ok_at TEXT NOT NULL) WITHOUT ROWID';
 
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
-//       lists: {target, agencies} Sets for Card marks; send(text) -> Promise. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, lists = {}, log = () => {} }) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL);
+//       lists: {target, agencies} Sets for Card marks; send(text) -> Promise<{message_id}>;
+//       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, lists = {}, log = () => {} }) {
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
@@ -57,6 +69,15 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
     stats.discovered++;
   }
 
+  const cardText = (j) => {
+    const twins = app.prepare(`SELECT j.* FROM card_twins t JOIN jobs j ON j.source = t.source AND j.id = t.id
+      WHERE t.card_source = ? AND t.card_id = ? ORDER BY j.source, j.id`).all(j.source, j.id);
+    return renderCard(j, facts(j, app, lists), twins);
+  };
+  const twinSince = new Date(Date.now() - TWIN_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const twinCandidates = (j) => app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
+    WHERE c.source != ? AND c.message_id != 0 AND j.in_export = 1 AND j.date >= ?`).all(j.source, twinSince);
+
   const todo = app.prepare("SELECT * FROM live WHERE source = ? AND state NOT IN ('sent', 'done') ORDER BY id").all(source);
   for (const row of todo) {
     const { id, url } = row;
@@ -79,9 +100,16 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       }
       if (state === 'ready') {
         const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(source, id);
-        await send(renderCard(j, facts(j, app, lists)));
+        const twin = findTwin(j, twinCandidates(j));
+        if (twin) {
+          app.prepare('INSERT OR IGNORE INTO card_twins VALUES (?, ?, ?, ?)').run(twin.source, twin.id, source, id);
+          await edit(twin.message_id, cardText(twin));
+        } else {
+          const msg = await send(cardText(j));
+          app.prepare('INSERT OR REPLACE INTO cards VALUES (?, ?, ?)').run(source, id, msg?.message_id ?? 0);
+          stats.sent++;
+        }
         move('sent');
-        stats.sent++;
       }
     } catch (e) {
       stats.failed++;
@@ -95,7 +123,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
 // ---------- CLI ----------
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { createFetcher, HEADERS } = await import('./net.js');
-  const { sendMessage } = await import('./telegram.js');
+  const { sendMessage, editMessageText } = await import('./telegram.js');
   const { TELEGRAM_BOT_TOKEN: token, OWNER_CHAT_ID: chat } = process.env;
   if (!token || !chat) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
@@ -128,6 +156,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           return Object.assign(j, classify(j));
         },
         send: (text) => sendMessage(token, chat, text),
+        edit: (messageId, text) => editMessageText(token, chat, messageId, text),
       });
       log(`${source} pass:`, stats);
     } catch (e) {
