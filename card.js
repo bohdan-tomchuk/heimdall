@@ -39,7 +39,29 @@ function factLines(j, f) {
   return lines;
 }
 
-export function renderCard(j, f, twins = []) {
+const REAL_MODEL = { product: 'продукт', outsource: 'аутсорс', outstaff: 'аутстаф', agency: 'агенція', unclear: 'неясно' };
+const WORK_TYPE = { greenfield: 'з нуля', maintenance: 'підтримка', migration: 'міграція', firefighting: 'гасіння пожеж', scaling: 'масштабування' };
+const SCOPE = { under: 'менший за грейд', match: 'відповідає грейду', over: 'більший за грейд' };
+const MISSING = { tests: 'тести', ci: 'CI', code_review: 'code review', team_size: 'розмір команди', manager: 'менеджер', process: 'процес', oncall: 'on-call' };
+const FIELD_LABEL = { real_model: 'Модель', work_type: 'Тип роботи', scope_vs_grade: 'Scope', exp_inflation: 'Інфляція досвіду', chaos_markers: 'Ознаки хаосу' };
+
+// LLM interpretation, kept visually apart from Facts; quotes are expandable so the Card reads in 5 seconds.
+function assessmentLines(a) {
+  const yn = (b) => (b ? 'так' : 'ні');
+  const lines = [
+    `Модель: ${REAL_MODEL[a.real_model]}`,
+    `Тип роботи: ${a.work_type.map((w) => WORK_TYPE[w]).join(', ') || '—'}`,
+    `Scope: ${SCOPE[a.scope_vs_grade]}`,
+    `Інфляція досвіду: ${yn(a.exp_inflation)}`,
+    `Ознаки хаосу: ${yn(a.chaos_markers)}`,
+    `Не вистачає в тексті: ${a.missing.map((m) => MISSING[m]).join(', ') || '—'}`,
+  ].map(esc);
+  const quotes = Object.entries(a.evidence).filter(([k]) => FIELD_LABEL[k])
+    .map(([k, q]) => `${esc(FIELD_LABEL[k])}: «${esc(cap(q, 200))}»`);
+  return quotes.length ? [...lines, `<blockquote expandable>${quotes.join('\n')}</blockquote>`] : lines;
+}
+
+export function renderCard(j, f, twins = [], assessments = null) {
   const head = [j.work_format, j.grade, english(j)].filter(Boolean).join(' · ');
   const marks = f ? [f.isTarget && '⭐ Цільова компанія', f.isAgency && '🏢 Агенція'].filter(Boolean) : [];
   const sourceName = SOURCES[j.source] ?? j.source;
@@ -49,6 +71,7 @@ export function renderCard(j, f, twins = []) {
     head && esc(head),
     ...marks,
     f ? `\n<b>Факти</b>\n${factLines(j, f).map(esc).join('\n')}` : esc(salaryText(j)),
+    assessments && `\n<b>Оцінки (LLM)</b>\n${assessmentLines(assessments).join('\n')}`,
     `\n${esc(formText(j))}`,
     esc(cap(j.url ?? '', 250)),
     ...twins.map((t) => `\n${esc(`також на ${SOURCES[t.source] ?? t.source}`)}: ${esc(cap(t.url ?? '', 250))}\n${esc(formText(t))}`),

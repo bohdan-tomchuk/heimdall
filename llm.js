@@ -1,0 +1,82 @@
+// LLM via an external CLI (LLM_CMD reads the prompt on stdin, prints the answer). Assessments = section C of VACANCY_GUIDE.md.
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+export const PROMPT_VERSION = 'assess-v1';
+export const DEFAULT_CMD = 'gemini -p "" --output-format json';
+const PROMPT = readFileSync(new URL('./prompts/assess.md', import.meta.url), 'utf8');
+
+const WORK_TYPES = ['greenfield', 'maintenance', 'migration', 'firefighting', 'scaling'];
+const MODELS = ['product', 'outsource', 'outstaff', 'agency', 'unclear'];
+const SCOPES = ['under', 'match', 'over'];
+const MISSING = ['tests', 'ci', 'code_review', 'team_size', 'manager', 'process', 'oncall'];
+const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation', 'chaos_markers', 'missing'];
+
+export function runCli(cmd, prompt, timeoutMs = 120_000) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, { shell: true, stdio: ['pipe', 'pipe', 'pipe'], timeout: timeoutMs, killSignal: 'SIGKILL' });
+    let out = '', err = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('error', reject);
+    p.on('close', (code, signal) => {
+      if (signal) reject(new Error(`LLM CLI timed out after ${timeoutMs} ms`));
+      else if (code !== 0) reject(new Error(`LLM CLI exit ${code}: ${err.slice(0, 200)}`));
+      else resolve(out);
+    });
+    p.stdin.on('error', () => {});
+    p.stdin.end(prompt);
+  });
+}
+
+// CLI wrappers differ: Gemini prints {"response": "..."}, Claude {"result": "..."}; plain text passes through.
+export function answerText(stdout) {
+  try {
+    const j = JSON.parse(stdout);
+    if (typeof j?.response === 'string') return j.response;
+    if (typeof j?.result === 'string') return j.result;
+  } catch { /* not a wrapper */ }
+  return stdout;
+}
+
+const norm = (s) => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
+const hasDigit = (v) => (typeof v === 'number') || (typeof v === 'string' && /\d/.test(v)) || (Array.isArray(v) && v.some(hasDigit));
+
+// -> {ok: true, value} | {ok: false, reason}. `text` is the Vacancy text the quotes must come from.
+export function validate(answer, text) {
+  let a;
+  try {
+    const s = String(answer).trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+    a = JSON.parse(s);
+  } catch { return { ok: false, reason: 'invalid JSON' }; }
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return { ok: false, reason: 'not an object' };
+  for (const f of [...CARD_FIELDS, 'evidence']) if (a[f] === undefined || a[f] === null) return { ok: false, reason: `missing ${f}` };
+  if (!MODELS.includes(a.real_model)) return { ok: false, reason: 'bad real_model' };
+  if (!SCOPES.includes(a.scope_vs_grade)) return { ok: false, reason: 'bad scope_vs_grade' };
+  if (!Array.isArray(a.work_type) || !a.work_type.every((w) => WORK_TYPES.includes(w))) return { ok: false, reason: 'bad work_type' };
+  if (!Array.isArray(a.missing) || !a.missing.every((m) => MISSING.includes(m))) return { ok: false, reason: 'bad missing' };
+  if (typeof a.exp_inflation !== 'boolean' || typeof a.chaos_markers !== 'boolean') return { ok: false, reason: 'bad flag' };
+  if (CARD_FIELDS.some((f) => hasDigit(a[f]))) return { ok: false, reason: 'digits in assessment' };
+  if (typeof a.evidence !== 'object' || Array.isArray(a.evidence)) return { ok: false, reason: 'bad evidence' };
+  const hay = norm(text);
+  for (const [k, q] of Object.entries(a.evidence)) {
+    if (typeof q !== 'string' || !q.trim() || !hay.includes(norm(q))) return { ok: false, reason: `evidence "${k}" not in text` };
+  }
+  return { ok: true, value: a };
+}
+
+export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
+
+// One call, one retry on a failed validation. A CLI failure/timeout throws (the Card goes on without Assessments and
+// they are retried next pass); an answer that stays invalid returns result: null (the Card goes on without them for good).
+export async function assess(j, { run, model, promptVersion = PROMPT_VERSION }) {
+  const prompt = PROMPT.replace('{{title}}', () => j.title ?? '').replace('{{description}}', () => j.description ?? '');
+  let raw = '', reason = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    raw = await run(prompt);
+    const v = validate(answerText(raw), vacancyText(j));
+    if (v.ok) return { result: v.value, raw, model, promptVersion };
+    reason = v.reason;
+  }
+  return { result: null, raw, model, promptVersion, reason };
+}

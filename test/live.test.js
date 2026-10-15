@@ -26,7 +26,7 @@ function setup(pages) { // pages: id -> job fields, '404' or 'parked'
     send: async (t) => { if (d.tgFail) throw new Error('tg down'); sent.push(t); return { message_id: 100 + sent.length }; },
     edit: async (mid, t) => { if (d.tgFail) throw new Error('tg down'); edits.push([mid, t]); },
   });
-  return { app, raw, sent, edits, d, run: () => runPass(deps()) };
+  return { app, raw, sent, edits, d, deps, run: () => runPass(deps()) };
 }
 const item = (id) => ({ id, url: `https://djinni.co/jobs/${id}-x/` });
 
@@ -174,4 +174,60 @@ test('Twin on another Source edits the existing Card: no new Card, once, and sur
   A.match(t.edits[0][1], /Senior Fullstack/);
   A.match(t.edits[0][1], /Acme · Djinni/);
   A.match(t.edits[0][1], /також на DOU: https:\/\/jobs\.dou\.ua\/companies\/x\/vacancies\/2\//);
+});
+
+const DESC = 'We are stabilizing and improving our MVP with Node.js.';
+const answer = (quote = 'stabilizing and improving our MVP') => JSON.stringify({
+  work_type: ['maintenance'], chaos_markers: false, real_model: 'product', scope_vs_grade: 'match',
+  exp_inflation: false, missing: ['tests'], evidence: { work_type: quote },
+});
+
+test('LLM failure: Card goes with Facts, next pass edits Assessments in, no duplicate Card', async () => {
+  const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC } });
+  const calls = [];
+  let down = true;
+  const llm = async (p) => { calls.push(p); if (down) throw new Error('timeout'); return answer(); };
+  const run = () => runPass({ ...t.deps(), llm, model: 'fake' });
+  t.d.feed = [item(1)]; await run();
+  t.d.feed = [item(1), item(2)]; await run();
+  A.equal(t.sent.length, 1);
+  A.doesNotMatch(t.sent[0], /Оцінки/);
+  A.equal(t.edits.length, 0);
+  down = false;
+  await run();
+  A.equal(t.sent.length, 1);
+  A.equal(t.edits.length, 1);
+  A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
+  const row = t.app.prepare('SELECT * FROM assessments').get();
+  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v1'); A.ok(row.raw);
+  await run();
+  A.equal(t.edits.length, 1); // done, not repeated
+});
+
+test('invalid LLM answer is retried once, then the Card goes without Assessments for good', async () => {
+  const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC } });
+  let n = 0;
+  const llm = async () => { n++; return answer('invented quote'); };
+  const run = () => runPass({ ...t.deps(), llm, model: 'fake' });
+  t.d.feed = [item(1)]; await run();
+  t.d.feed = [item(1), item(2)]; await run(); await run();
+  A.equal(n, 2);
+  A.equal(t.sent.length, 1);
+  A.doesNotMatch(t.sent[0], /Оцінки/);
+  A.equal(t.edits.length, 0);
+});
+
+test('Twin never calls the LLM', async () => {
+  const t = setup({ 1: TWINABLE, 2: TWINABLE, 3: SEGMENT });
+  let n = 0;
+  const run = () => runPass({ ...t.deps(), llm: async () => { n++; throw new Error('down'); }, model: 'fake' });
+  t.d.feed = [item(3)]; await run();
+  t.d.feed = [item(1)]; await run();
+  t.d.source = 'dou';
+  t.d.feed = [{ id: 2, url: 'https://jobs.dou.ua/companies/x/vacancies/2/' }]; await run();
+  t.app.prepare("UPDATE live SET state = 'ready', silent = 0 WHERE source = 'dou' AND id = 2").run();
+  await run();
+  A.equal(t.edits.length, 1);
+  A.equal(t.app.prepare("SELECT count(*) n FROM assessments WHERE source = 'dou'").get().n, 0);
+  A.ok(n > 0 && n <= 2 * 2); // only the Djinni Card's own attempts (pending retries stop at the first failure)
 });

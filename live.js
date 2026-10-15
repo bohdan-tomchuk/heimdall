@@ -11,6 +11,7 @@ import { inSegment, classify } from './classifier.js';
 import { renderCard } from './card.js';
 import { facts, loadList } from './facts.js';
 import { findTwin } from './twin.js';
+import { assess } from './llm.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
@@ -28,6 +29,13 @@ CREATE TABLE IF NOT EXISTS card_twins (
   card_source TEXT NOT NULL, card_id INTEGER NOT NULL, source TEXT NOT NULL, id INTEGER NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
+// One row per Vacancy the LLM answered for: the full section C result (analytics), model and prompt version.
+// result NULL = the answer stayed invalid after the retry; the Card goes without Assessments for good.
+export const ASSESS_DDL = `CREATE TABLE IF NOT EXISTS assessments (
+  source TEXT NOT NULL, id INTEGER NOT NULL, model TEXT, prompt_version TEXT NOT NULL,
+  raw TEXT, result TEXT, created_at TEXT NOT NULL,
+  PRIMARY KEY (source, id)) WITHOUT ROWID`;
+
 const TWIN_DAYS = 30; // Twin candidates: Segment Vacancies with a Card from the last 30 days
 
 export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer silence may have lost Vacancies
@@ -36,9 +44,10 @@ export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMA
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {target, agencies} Sets for Card marks; send(text) -> Promise<{message_id}>;
+//       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass';
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, lists = {}, log = () => {} }) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL);
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, lists = {}, log = () => {} }) {
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
@@ -69,10 +78,27 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
     stats.discovered++;
   }
 
+  const stored = (j) => {
+    const r = app.prepare('SELECT result FROM assessments WHERE source = ? AND id = ?').get(j.source, j.id)?.result;
+    return r ? JSON.parse(r) : null;
+  };
+  // Calls the LLM and stores its answer. Returns false when the CLI failed (nothing stored: retried next pass).
+  const runLlm = async (j) => {
+    try {
+      const r = await assess(j, { run: llm, model });
+      app.prepare('INSERT OR REPLACE INTO assessments VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(j.source, j.id, r.model ?? null, r.promptVersion, r.raw, r.result && JSON.stringify(r.result), now());
+      return true;
+    } catch (e) {
+      log(`${j.source} ${j.id} LLM failed, Card goes with Facts: ${e.message}`);
+      return false;
+    }
+  };
+
   const cardText = (j) => {
     const twins = app.prepare(`SELECT j.* FROM card_twins t JOIN jobs j ON j.source = t.source AND j.id = t.id
       WHERE t.card_source = ? AND t.card_id = ? ORDER BY j.source, j.id`).all(j.source, j.id);
-    return renderCard(j, facts(j, app, lists), twins);
+    return renderCard(j, facts(j, app, lists), twins, stored(j));
   };
   const twinSince = new Date(Date.now() - TWIN_DAYS * 86_400_000).toISOString().slice(0, 10);
   const twinCandidates = (j) => app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
@@ -105,6 +131,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
           app.prepare('INSERT OR IGNORE INTO card_twins VALUES (?, ?, ?, ?)').run(twin.source, twin.id, source, id);
           await edit(twin.message_id, cardText(twin));
         } else {
+          if (llm) await runLlm(j);
           const msg = await send(cardText(j));
           app.prepare('INSERT OR REPLACE INTO cards VALUES (?, ?, ?)').run(source, id, msg?.message_id ?? 0);
           stats.sent++;
@@ -116,6 +143,21 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       log(`${source} ${id} stuck at ${state}: ${e.message}`);
     }
   }
+  if (llm) { // Cards sent without Assessments (LLM was down): fill them in by editing the Card
+    const pending = app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
+      WHERE c.source = ? AND c.message_id != 0 AND NOT EXISTS (SELECT 1 FROM assessments a WHERE a.source = c.source AND a.id = c.id)
+      ORDER BY c.id`).all(source);
+    for (const j of pending) {
+      if (!await runLlm(j)) break; // CLI down or out of quota: stop, no point hammering it
+      try {
+        await edit(j.message_id, cardText(j));
+        stats.assessed = (stats.assessed ?? 0) + 1;
+      } catch (e) {
+        stats.failed++;
+        log(`${source} ${j.id} Card edit failed: ${e.message}`);
+      }
+    }
+  }
   if (complete) app.prepare('INSERT OR REPLACE INTO live_pass VALUES (?, ?)').run(source, now());
   return stats;
 }
@@ -124,6 +166,8 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { createFetcher, HEADERS } = await import('./net.js');
   const { sendMessage, editMessageText } = await import('./telegram.js');
+  const { runCli, DEFAULT_CMD } = await import('./llm.js');
+  const llmCmd = process.env.LLM_CMD || DEFAULT_CMD;
   const { TELEGRAM_BOT_TOKEN: token, OWNER_CHAT_ID: chat } = process.env;
   if (!token || !chat) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
@@ -155,6 +199,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           const j = drv.parseJob({ id, url, html, fetchedAt, $: cheerio.load(html) });
           return Object.assign(j, classify(j));
         },
+        llm: (prompt) => runCli(llmCmd, prompt),
+        model: llmCmd,
         send: (text) => sendMessage(token, chat, text),
         edit: (messageId, text) => editMessageText(token, chat, messageId, text),
       });
