@@ -17,3 +17,4 @@
 {{cv}}
 === КІНЕЦЬ CV ===
 {{company}}
+{{samples}}

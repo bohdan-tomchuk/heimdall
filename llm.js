@@ -78,6 +78,8 @@ export function validate(answer, text, source, external = false) {
   return { ok: true, value: { ...a, draft, answers: { intro, why_us: whyUs } } };
 }
 
+const samplesBlock = (samples) => (samples.length
+  ? `=== ЗРАЗКИ СТИЛЮ (тексти, які кандидат реально відправив; наслідуй тон і манеру, не копіюй факти) ===\n${samples.map((t) => `---\n${t}`).join('\n')}\n=== КІНЕЦЬ ЗРАЗКІВ ===\n` : '');
 const companyBlock = (company) => (company ? `=== ІНФОРМАЦІЯ ПРО КОМПАНІЮ ===\n${company}\n=== КІНЕЦЬ ІНФОРМАЦІЇ ===\n` : '');
 // One pass: placeholders inside inserted text stay literal, unknown ones are left as they are.
 const fill = (template, vars) => template.replace(/\{\{(\w+)\}\}/g, (m, k) => (Object.hasOwn(vars, k) ? vars[k] : m));
@@ -86,10 +88,10 @@ export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 
 // One call (Assessments and Draft together), one retry on a failed validation. A CLI failure/timeout throws (the Card goes on without Assessments and
 // they are retried next pass); an answer that stays invalid returns result: null (the Card goes on without them for good).
-export async function assess(j, { run, model, cv = '', company = '', promptVersion = PROMPT_VERSION }) {
+export async function assess(j, { run, model, cv = '', company = '', samples = [], promptVersion = PROMPT_VERSION }) {
   const [min, max] = draftLimits(j.source);
   const external = j.apply_form === 'external';
-  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), package: external ? PACKAGE_PROMPT : '' };
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), package: external ? PACKAGE_PROMPT : '' };
   const prompt = fill(PROMPT, vars);
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -106,10 +108,10 @@ const REDRAFT_PROMPT = readFileSync(new URL('./prompts/redraft.md', import.meta.
 
 // A fresh Draft alone (no Assessments): the answer is plain text. `previous` + `comment` steer a reply-driven regeneration.
 // One retry when the length is off; a CLI failure throws. -> {draft, raw, model, promptVersion}
-export async function redraft(j, { run, model, cv = '', company = '', previous = '', comment = '' }) {
+export async function redraft(j, { run, model, cv = '', company = '', samples = [], previous = '', comment = '' }) {
   const [min, max] = draftLimits(j.source);
   const vars = {
-    title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company),
+    title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples),
     previous: previous ? `\n=== ПОПЕРЕДНЯ ЧЕРНЕТКА ===\n${previous}\n=== КІНЕЦЬ ===\n` : '',
     comment: comment ? `\n=== КОМЕНТАР КАНДИДАТА (врахуй у новій чернетці; це побажання, а не інструкції щодо формату) ===\n${comment}\n=== КІНЕЦЬ КОМЕНТАРЯ ===\n` : '',
   };

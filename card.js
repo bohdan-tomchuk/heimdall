@@ -101,5 +101,13 @@ export function renderPackage(j, result, profile) {
   ].filter(Boolean).join('\n\n');
 }
 
-// The 🔁 button under a Card; callback_data carries the Vacancy key.
-export const cardMarkup = (source, id) => ({ reply_markup: { inline_keyboard: [[{ text: '🔁', callback_data: `rd:${source}:${id}` }]] } });
+// Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested); callback_data carries the Vacancy key.
+export const cardMarkup = (source, id) => ({ reply_markup: { inline_keyboard: [[
+  { text: '🔁', callback_data: `rd:${source}:${id}` },
+  { text: '✅ Подав', callback_data: `ap:${source}:${id}` },
+  { text: '🙈 Не цікаво', callback_data: `ni:${source}:${id}` },
+]] } });
+
+export const reasonMarkup = (source, id, reasons) => ({ reply_markup: { inline_keyboard: [
+  Object.entries(reasons).map(([k, label]) => ({ text: label, callback_data: `nr:${source}:${id}:${k}` })),
+] } });

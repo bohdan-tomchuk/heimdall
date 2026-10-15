@@ -14,6 +14,7 @@ import { loadProfile } from './profile.js';
 import { findTwin } from './twin.js';
 import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
+import { APPLICATION_DDL, styleSamples } from './applications.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
@@ -57,7 +58,7 @@ export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMA
 //       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass'; cv: CV text for the prompt;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
 export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL);
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
@@ -96,7 +97,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
   const runLlm = async (j) => {
     try {
       const company = fetchText ? await companyInfo(j, { app, fetchText }) : '';
-      const r = await assess(j, { run: llm, model, cv, company });
+      const r = await assess(j, { run: llm, model, cv, company, samples: styleSamples(app) });
       app.prepare('INSERT OR REPLACE INTO assessments VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(j.source, j.id, r.model ?? null, r.promptVersion, r.raw, r.result && JSON.stringify(r.result), now());
       return true;

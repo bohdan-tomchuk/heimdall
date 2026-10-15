@@ -6,12 +6,13 @@ import { CARD_DDL, ASSESS_DDL } from '../live.js';
 import { JOBS_DDL } from '../store.js';
 import { COMPANY_DDL } from '../company.js';
 import { cardMarkup } from '../card.js';
+import { APPLICATION_DDL, styleSamples } from '../applications.js';
 
 const OWNER = 42;
 const DRAFT = 'Привіт! '.padEnd(600, 'x');
 function setup() {
   const app = new DatabaseSync(':memory:');
-  app.exec([JOBS_DDL, CARD_DDL, ASSESS_DDL, COMPANY_DDL, REDRAFT_DDL].join(';'));
+  app.exec([JOBS_DDL, CARD_DDL, ASSESS_DDL, COMPANY_DDL, REDRAFT_DDL, APPLICATION_DDL].join(';'));
   app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('djinni', 7, 'Vue dev', 'Vue and more', 'u')").run();
   app.prepare("INSERT INTO drafts VALUES ('djinni', 7, 500)").run();
   app.prepare("INSERT INTO assessments VALUES ('djinni', 7, 'm', 'assess-v4', 'raw', ?, 't')").run(JSON.stringify({ draft: 'old draft' }));
@@ -92,4 +93,33 @@ test('poll confirms offsets and survives handler and fetch errors', async () => 
 
 test('cardMarkup carries the 🔁 button with the Vacancy key', () => {
   A.equal(cardMarkup('dou', 3).reply_markup.inline_keyboard[0][0].callback_data, 'rd:dou:3');
+});
+
+test('✅ creates one Application, offers to forward the final text, which becomes a style sample', async () => {
+  const t = setup();
+  await handleUpdate(press(OWNER, OWNER, 'ap:djinni:7'), t.deps);
+  await handleUpdate(press(OWNER, OWNER, 'ap:djinni:7'), t.deps);
+  A.equal(t.app.prepare('SELECT count(*) n FROM applications').get().n, 1);
+  A.equal(t.app.prepare('SELECT stage FROM applications').get().stage, 'подано');
+  A.equal(t.sent.length, 1);
+  await handleUpdate(reply('Моя фінальна версія', 601), t.deps);
+  A.deepEqual(styleSamples(t.app), ['Моя фінальна версія']);
+  await handleUpdate(press(), t.deps);
+  A.match(t.prompts.at(-1), /Моя фінальна версія/);
+});
+
+test('🙈 stores a dismissal, with or without a reason', async () => {
+  const t = setup();
+  await handleUpdate(press(OWNER, OWNER, 'ni:djinni:7'), t.deps);
+  A.equal(t.app.prepare('SELECT reason FROM dismissals').get().reason, null);
+  A.equal(t.sent.length, 1);
+  await handleUpdate(press(OWNER, OWNER, 'nr:djinni:7:salary'), t.deps);
+  A.equal(t.app.prepare('SELECT reason FROM dismissals').get().reason, 'salary');
+  A.equal(t.app.prepare('SELECT count(*) n FROM dismissals').get().n, 1);
+});
+
+test('✅ and 🙈 ignore everyone but the owner', async () => {
+  const t = setup();
+  for (const d of ['ap:djinni:7', 'ni:djinni:7']) A.equal(await handleUpdate(press(99, OWNER, d), t.deps), false);
+  A.equal(t.app.prepare('SELECT count(*) n FROM applications').get().n + t.app.prepare('SELECT count(*) n FROM dismissals').get().n, 0);
 });
