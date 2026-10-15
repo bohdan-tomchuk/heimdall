@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { validate, assess, answerText } from '../llm.js';
+import { validate, DRAFT_LIMITS, assess, answerText } from '../llm.js';
 
 const TEXT = 'We are stabilizing and improving our MVP. Node.js, 5 years.';
 const good = () => ({
   work_type: ['maintenance'], chaos_markers: false, real_model: 'product', scope_vs_grade: 'match',
   exp_inflation: false, missing: ['tests'], stack_sprawl: 2,
-  evidence: { work_type: 'stabilizing and improving our MVP' },
+  evidence: { work_type: 'stabilizing and improving our MVP' }, draft: 'x'.repeat(600),
 });
 
 test('valid answer passes, fenced JSON too; evidence digits are fine', () => {
-  A.ok(validate(JSON.stringify(good()), TEXT).ok);
+  A.ok(validate(JSON.stringify(good()), TEXT, 'djinni').ok);
   A.ok(validate('```json\n' + JSON.stringify(good()) + '\n```', TEXT).ok);
   A.ok(validate(JSON.stringify({ ...good(), evidence: { exp_inflation: 'Node.js, 5 years' } }), TEXT).ok);
 });
@@ -45,4 +45,23 @@ test('assess retries once on invalid answer, then gives up with null; CLI failur
   const bad = await assess(j, { run: async () => { n++; return 'nope'; }, model: 'm' });
   A.equal(n, 2); A.equal(bad.result, null);
   await A.rejects(assess(j, { run: async () => { throw new Error('timeout'); }, model: 'm' }), /timeout/);
+});
+
+test('Draft length is checked against the Source limit; empty, too short, too long rejected', () => {
+  const v = (draft, source) => validate(JSON.stringify({ ...good(), draft }), TEXT, source);
+  A.ok(v('x'.repeat(500), 'djinni').ok);
+  A.match(v('x'.repeat(499), 'djinni').reason, /too short/);
+  A.match(v('x'.repeat(901), 'djinni').reason, /too long/);
+  A.equal(v('   ', 'djinni').reason, 'empty draft');
+  A.equal(v(undefined, 'djinni').reason, 'empty draft');
+  A.match(v('x'.repeat(600), 'dou').reason, /too short/);
+  A.ok(v('x'.repeat(1200), 'dou').ok);
+  A.match(v('x'.repeat(1201), 'dou').reason, /too long/);
+  A.deepEqual(DRAFT_LIMITS.dou, [800, 1200]);
+});
+
+test('prompt gets CV, limits and vacancy; placeholders inside the vacancy text stay literal', async () => {
+  let prompt;
+  await assess({ source: 'dou', title: 'T', description: 'see {{cv}}' }, { run: async (p) => { prompt = p; return JSON.stringify({ ...good(), draft: 'x'.repeat(900), evidence: {} }); }, model: 'm', cv: 'MY CV' });
+  A.match(prompt, /MY CV/); A.match(prompt, /від 800 до 1200/); A.match(prompt, /see \{\{cv\}\}/);
 });

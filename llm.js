@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-export const PROMPT_VERSION = 'assess-v1';
+export const PROMPT_VERSION = 'assess-v2';
 export const DEFAULT_CMD = 'gemini -p "" --output-format json';
 const PROMPT = readFileSync(new URL('./prompts/assess.md', import.meta.url), 'utf8');
 
@@ -10,6 +10,9 @@ const WORK_TYPES = ['greenfield', 'maintenance', 'migration', 'firefighting', 's
 const MODELS = ['product', 'outsource', 'outstaff', 'agency', 'unclear'];
 const SCOPES = ['under', 'match', 'over'];
 const MISSING = ['tests', 'ci', 'code_review', 'team_size', 'manager', 'process', 'oncall'];
+// Draft length (characters) by Vacancy Source.
+export const DRAFT_LIMITS = { djinni: [500, 900], dou: [800, 1200] };
+const draftLimits = (source) => DRAFT_LIMITS[source] ?? DRAFT_LIMITS.djinni;
 const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation', 'chaos_markers', 'missing'];
 
 export function runCli(cmd, prompt, timeoutMs = 120_000) {
@@ -42,8 +45,8 @@ export function answerText(stdout) {
 const norm = (s) => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
 const hasDigit = (v) => (typeof v === 'number') || (typeof v === 'string' && /\d/.test(v)) || (Array.isArray(v) && v.some(hasDigit));
 
-// -> {ok: true, value} | {ok: false, reason}. `text` is the Vacancy text the quotes must come from.
-export function validate(answer, text) {
+// -> {ok: true, value} | {ok: false, reason}. `text` is the Vacancy text the quotes must come from, `source` sets the Draft length limit.
+export function validate(answer, text, source) {
   let a;
   try {
     const s = String(answer).trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
@@ -62,19 +65,26 @@ export function validate(answer, text) {
   for (const [k, q] of Object.entries(a.evidence)) {
     if (typeof q !== 'string' || !q.trim() || !hay.includes(norm(q))) return { ok: false, reason: `evidence "${k}" not in text` };
   }
-  return { ok: true, value: a };
+  const draft = typeof a.draft === 'string' ? a.draft.trim() : '';
+  if (!draft) return { ok: false, reason: 'empty draft' };
+  const [min, max] = draftLimits(source);
+  if (draft.length < min) return { ok: false, reason: `draft too short (${draft.length} < ${min})` };
+  if (draft.length > max) return { ok: false, reason: `draft too long (${draft.length} > ${max})` };
+  return { ok: true, value: { ...a, draft } };
 }
 
 export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 
-// One call, one retry on a failed validation. A CLI failure/timeout throws (the Card goes on without Assessments and
+// One call (Assessments and Draft together), one retry on a failed validation. A CLI failure/timeout throws (the Card goes on without Assessments and
 // they are retried next pass); an answer that stays invalid returns result: null (the Card goes on without them for good).
-export async function assess(j, { run, model, promptVersion = PROMPT_VERSION }) {
-  const prompt = PROMPT.replace('{{title}}', () => j.title ?? '').replace('{{description}}', () => j.description ?? '');
+export async function assess(j, { run, model, cv = '', promptVersion = PROMPT_VERSION }) {
+  const [min, max] = draftLimits(j.source);
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max };
+  const prompt = PROMPT.replace(/\{\{(title|description|cv|min|max)\}\}/g, (_, k) => vars[k]); // one pass: placeholders inside inserted text stay literal
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     raw = await run(prompt);
-    const v = validate(answerText(raw), vacancyText(j));
+    const v = validate(answerText(raw), vacancyText(j), j.source);
     if (v.ok) return { result: v.value, raw, model, promptVersion };
     reason = v.reason;
   }

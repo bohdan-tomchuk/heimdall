@@ -179,7 +179,7 @@ test('Twin on another Source edits the existing Card: no new Card, once, and sur
 const DESC = 'We are stabilizing and improving our MVP with Node.js.';
 const answer = (quote = 'stabilizing and improving our MVP') => JSON.stringify({
   work_type: ['maintenance'], chaos_markers: false, real_model: 'product', scope_vs_grade: 'match',
-  exp_inflation: false, missing: ['tests'], evidence: { work_type: quote },
+  exp_inflation: false, missing: ['tests'], evidence: { work_type: quote }, draft: 'd'.repeat(600),
 });
 
 test('LLM failure: Card goes with Facts, next pass edits Assessments in, no duplicate Card', async () => {
@@ -195,13 +195,28 @@ test('LLM failure: Card goes with Facts, next pass edits Assessments in, no dupl
   A.equal(t.edits.length, 0);
   down = false;
   await run();
-  A.equal(t.sent.length, 1);
   A.equal(t.edits.length, 1);
   A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
   const row = t.app.prepare('SELECT * FROM assessments').get();
-  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v1'); A.ok(row.raw);
+  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v2'); A.ok(row.raw);
+  A.equal(t.sent.length, 2); // the Draft, sent as its own message once the LLM answered
+  A.match(t.sent[1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>/);
   await run();
   A.equal(t.edits.length, 1); // done, not repeated
+  A.equal(t.sent.length, 2);
+});
+
+test('Draft follows the Card in the same pass; a failed Draft send is retried without duplicating the Card', async () => {
+  const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC } });
+  const run = () => runPass({ ...t.deps(), llm: async () => answer(), model: 'fake' });
+  t.d.feed = [item(1)]; await run();
+  t.d.feed = [item(1), item(2)];
+  const deps = t.deps(); let n = 0;
+  const stats = await runPass({ ...deps, send: async (x) => { if (++n === 2) throw new Error('tg'); return deps.send(x); }, llm: async () => answer(), model: 'fake' });
+  A.equal(stats.failed, 1); A.equal(t.sent.length, 1);
+  await run(); await run();
+  A.equal(t.sent.length, 2);
+  A.match(t.sent[1], /<pre>/);
 });
 
 test('invalid LLM answer is retried once, then the Card goes without Assessments for good', async () => {
@@ -212,7 +227,7 @@ test('invalid LLM answer is retried once, then the Card goes without Assessments
   t.d.feed = [item(1)]; await run();
   t.d.feed = [item(1), item(2)]; await run(); await run();
   A.equal(n, 2);
-  A.equal(t.sent.length, 1);
+  A.equal(t.sent.length, 1); // no Draft either
   A.doesNotMatch(t.sent[0], /Оцінки/);
   A.equal(t.edits.length, 0);
 });

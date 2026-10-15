@@ -78,3 +78,6 @@ export function renderCard(j, f, twins = [], assessments = null) {
   ].filter(Boolean);
   return lines.join('\n');
 }
+
+// The Draft goes as its own message, so one tap on the <pre> block copies exactly the text to paste.
+export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<pre>${esc(draft)}</pre>`;

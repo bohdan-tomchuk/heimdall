@@ -8,7 +8,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
-import { renderCard } from './card.js';
+import { renderCard, renderDraft } from './card.js';
 import { facts, loadList } from './facts.js';
 import { findTwin } from './twin.js';
 import { assess } from './llm.js';
@@ -23,6 +23,9 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
 
 // A sent Card's Telegram message, and the Twins folded into it ("also on <Source>").
 export const CARD_DDL = `CREATE TABLE IF NOT EXISTS cards (
+  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+  PRIMARY KEY (source, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS drafts (
   source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS card_twins (
@@ -44,9 +47,9 @@ export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMA
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {target, agencies} Sets for Card marks; send(text) -> Promise<{message_id}>;
-//       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass';
+//       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass'; cv: CV text for the prompt;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, lists = {}, log = () => {} }) {
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', lists = {}, log = () => {} }) {
   app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL);
   ensureJobsColumns(app);
   raw.exec(RAW_DDL);
@@ -85,7 +88,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
   // Calls the LLM and stores its answer. Returns false when the CLI failed (nothing stored: retried next pass).
   const runLlm = async (j) => {
     try {
-      const r = await assess(j, { run: llm, model });
+      const r = await assess(j, { run: llm, model, cv });
       app.prepare('INSERT OR REPLACE INTO assessments VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(j.source, j.id, r.model ?? null, r.promptVersion, r.raw, r.result && JSON.stringify(r.result), now());
       return true;
@@ -158,6 +161,22 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       }
     }
   }
+  // Each Card gets its Draft as a separate message once the LLM has produced one; a failed send is retried next pass.
+  const undrafted = app.prepare(`SELECT c.source, c.id, a.result FROM cards c JOIN assessments a ON a.source = c.source AND a.id = c.id
+    WHERE c.source = ? AND c.message_id != 0 AND a.result IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.source = c.source AND d.id = c.id) ORDER BY c.id`).all(source);
+  for (const d of undrafted) {
+    const draft = JSON.parse(d.result).draft;
+    if (!draft) continue;
+    try {
+      const msg = await send(renderDraft(draft));
+      app.prepare('INSERT OR REPLACE INTO drafts VALUES (?, ?, ?)').run(d.source, d.id, msg?.message_id ?? 0);
+      stats.drafts = (stats.drafts ?? 0) + 1;
+    } catch (e) {
+      stats.failed++;
+      log(`${source} ${d.id} Draft send failed: ${e.message}`);
+    }
+  }
   if (complete) app.prepare('INSERT OR REPLACE INTO live_pass VALUES (?, ?)').run(source, now());
   return stats;
 }
@@ -167,6 +186,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { createFetcher, HEADERS } = await import('./net.js');
   const { sendMessage, editMessageText } = await import('./telegram.js');
   const { runCli, DEFAULT_CMD } = await import('./llm.js');
+  const { readFileSync } = await import('node:fs');
+  const cvFile = process.env.CV_FILE ?? 'cv/cv.json';
+  let cv;
+  try { cv = readFileSync(cvFile, 'utf8'); } catch { console.error(`CV not found at ${cvFile} (set CV_FILE; the CV stays outside git)`); process.exit(1); }
   const llmCmd = process.env.LLM_CMD || DEFAULT_CMD;
   const { TELEGRAM_BOT_TOKEN: token, OWNER_CHAT_ID: chat } = process.env;
   if (!token || !chat) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
@@ -201,6 +224,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         },
         llm: (prompt) => runCli(llmCmd, prompt),
         model: llmCmd,
+        cv,
         send: (text) => sendMessage(token, chat, text),
         edit: (messageId, text) => editMessageText(token, chat, messageId, text),
       });
