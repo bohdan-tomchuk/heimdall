@@ -57,7 +57,8 @@ function assessmentLines(a) {
     `Ознаки хаосу: ${yn(a.chaos_markers)}`,
     `Не вистачає в тексті: ${a.missing.map((m) => MISSING[m]).join(', ') || '—'}`,
   ].map(esc);
-  const quotes = Object.entries(a.evidence).filter(([k]) => FIELD_LABEL[k])
+  // A quote under a negative flag ("Інфляція досвіду: ні") reads as evidence for the opposite, so flags are quoted only when raised.
+  const quotes = Object.entries(a.evidence).filter(([k]) => FIELD_LABEL[k] && !((k === 'exp_inflation' || k === 'chaos_markers') && !a[k]))
     .map(([k, q]) => `${esc(FIELD_LABEL[k])}: «${esc(cap(q, 200))}»`);
   return quotes.length ? [...lines, `<blockquote expandable>${quotes.join('\n')}</blockquote>`] : lines;
 }

@@ -10,7 +10,7 @@ import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
 import { renderCard, renderDraft, renderPackage, cardMarkup } from './card.js';
 import { facts, loadList } from './facts.js';
-import { loadProfile } from './profile.js';
+import { loadProfile, exceedsExperience } from './profile.js';
 import { findTwin } from './twin.js';
 import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
@@ -134,7 +134,10 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
         const j = parse({ id, url: p.url, html: gunzipSync(p.html).toString('utf8'), fetchedAt: p.fetched_at });
         j.source = source; j.fetched_at = p.fetched_at; j.in_export = +inSegment(j);
         app.prepare(JOBS_INSERT).run(...jobValues(j));
-        move(inSegment(j) && j.is_active && !row.silent ? 'ready' : 'done');
+        const wanted = inSegment(j) && j.is_active && !row.silent;
+        let profile = null;
+        if (wanted && loadProfile) { try { profile = loadProfile(); } catch { /* no profile: no experience filter */ } }
+        move(wanted && !exceedsExperience(profile, j) ? 'ready' : 'done');
       }
       if (state === 'ready') {
         const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(source, id);

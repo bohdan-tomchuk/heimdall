@@ -323,3 +323,27 @@ test('missing profile.json: error in the log, Card and Draft still go, Package f
   A.equal(t.sent.length, 3);
   A.match(t.sent[2], /^<b>Пакет подачі/);
 });
+
+test('strict experience above the Owner\'s years: no Card (Djinni cannot apply); not strict or no Profile: Card', async () => {
+  const strict = { ...SEGMENT, experience_years: 6, experience_strict: 1 };
+  const t = setup({ 1: SEGMENT, 2: strict, 3: { ...strict, experience_strict: 0 }, 4: { ...strict, experience_years: 5 } });
+  t.d.feed = [item(1)]; await t.run();
+  t.d.feed = [item(1), item(2), item(3), item(4)];
+  await runPass({ ...t.deps(), loadProfile: () => ({ experience_years: 5 }) });
+  A.deepEqual(t.sent.map((x) => x.match(/T\d/)[0]), ['T3', 'T4']);
+  const u = setup({ 1: SEGMENT, 2: strict });
+  u.d.feed = [item(1)]; await u.run();
+  u.d.feed = [item(1), item(2)];
+  await runPass({ ...u.deps(), loadProfile: () => { throw new Error('no profile'); } });
+  A.equal(u.sent.length, 1);
+});
+
+test('Card quotes evidence only for raised flags, so "ні" never sits next to a supporting quote', () => {
+  const a = { real_model: 'outstaff', work_type: ['maintenance'], scope_vs_grade: 'match', exp_inflation: false, chaos_markers: false, missing: [],
+    evidence: { work_type: 'legacy code', exp_inflation: '6+ years', chaos_markers: 'Jira' } };
+  const text = renderCard({ title: 'T', source: 'djinni' }, null, [], a);
+  A.match(text, /Тип роботи: «legacy code»/);
+  A.doesNotMatch(text, /Інфляція досвіду: «/);
+  A.doesNotMatch(text, /Ознаки хаосу: «/);
+  A.match(renderCard({ title: 'T', source: 'djinni' }, null, [], { ...a, exp_inflation: true }), /Інфляція досвіду: «6\+ years»/);
+});
