@@ -69,3 +69,41 @@ test('card shows all Facts, header, escapes HTML and stays under 4096', () => {
   const long = renderCard({ ...get(d, 1), title: '&'.repeat(5000), company: '<'.repeat(5000), url: '>'.repeat(5000) }, facts(get(d, 1), d, { now: NOW }));
   A.ok(long.length <= 4096);
 });
+
+const DESC = 'We build payment systems with Node.js, TypeScript, PostgreSQL and Kafka. You will design services, review code and own delivery end to end.';
+const board = { source: 'lever', board: 'acme', company_slug: 'acme', description: DESC, salary_raw: '{"min":1,"max":2}', date: '2026-06-01' };
+
+test('board Vacancy: no salary percentile, raw salary, no Agency mark, Roles on the board history', () => {
+  const d = db();
+  [1000, 2000, 3000].forEach((s, i) => add(d, { id: 10 + i, source: 'lever', board: 'acme', company_slug: 'acme', title: `Role ${'x'.repeat(i)}`, salary_usd_min: s, salary_usd_max: s }));
+  add(d, { id: 1, ...board, grade: 'senior', salary_usd_min: 5000, salary_usd_max: 5000 });
+  const f = facts(get(d, 1), d, { now: NOW, agencies: new Set([normCompany('Acme')]) });
+  A.equal(f.salaryPercentile, null);
+  A.equal(f.isAgency, false);
+  A.equal(f.publisherRoles, 4);
+  const html = renderCard({ ...get(d, 1), url: 'u' }, f);
+  A.match(html, /Зарплата: \{"min":1,"max":2\}/);
+  A.doesNotMatch(html, /Ринку/);
+});
+
+test('onSites finds a Twin on Djinni among Vacancies that never had a Card, with lagDays', () => {
+  const d = db();
+  add(d, { id: 1, ...board });
+  add(d, { id: 50, description: DESC, date: '2026-06-10', company: 'Other', company_slug: 'other', url: 'dj' }); // not in_export, no Card
+  add(d, { id: 51, description: 'Completely unrelated bakery job.', date: '2026-06-02' });
+  const f = facts(get(d, 1), d, { now: NOW });
+  A.deepEqual(f.onSites, { source: 'djinni', lagDays: 9 });
+  A.match(renderCard({ ...get(d, 1), url: 'u' }, f), /на Djinni: так \(\+9 дн\.\)/);
+});
+
+test('onSites is null when no Twin; card says «ще немає»; site Vacancies have no onSites', () => {
+  const d = db();
+  add(d, { id: 1, ...board });
+  add(d, { id: 51, description: 'Completely unrelated bakery job.', date: '2026-06-02' });
+  add(d, { id: 52, description: DESC, date: '2025-01-01' }); // outside the date window
+  const f = facts(get(d, 1), d, { now: NOW });
+  A.equal(f.onSites, null);
+  A.match(renderCard({ ...get(d, 1), url: 'u' }, f), /на Djinni: ще немає/);
+  A.equal(facts(get(d, 51), d, { now: NOW }).onSites, undefined);
+  A.doesNotMatch(renderCard(get(d, 51), facts(get(d, 51), d, { now: NOW })), /на Djinni|на DOU/);
+});

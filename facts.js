@@ -1,5 +1,6 @@
 // Facts for a Card: deterministic figures over app.db, no LLM. The Role rule (publisher + normalized title, per source) mirrors analyze.py.
 import { readFileSync } from 'node:fs';
+import { findTwin, XWIN } from './twin.js';
 
 const DAY = 86_400_000;
 const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
@@ -33,6 +34,14 @@ function salaryPercentile(j, db, today) {
   return Math.round((100 * market.filter((m) => m < own).length) / market.length);
 }
 
+// A board Vacancy's Twin among all Djinni/DOU Vacancies in the date window, whether or not they ever had a Card.
+function onSites(j, db) {
+  const t = Date.parse(j.date);
+  const lo = isoDay(t - XWIN * DAY), hi = isoDay(t + XWIN * DAY);
+  const twin = findTwin(j, db.prepare("SELECT * FROM jobs WHERE source IN ('djinni', 'dou') AND date >= ? AND date <= ?").all(lo, hi));
+  return twin ? { source: twin.source, lagDays: Math.round((Date.parse(twin.date) - t) / DAY) } : null;
+}
+
 // Roles of the publisher in the last year: same-title vacancies closer than 30 days apart are one Role.
 function publisherRoles(j, db, today) {
   const rows = db.prepare('SELECT title, date FROM jobs WHERE source = ? AND company_slug = ? AND date >= ? ORDER BY date')
@@ -57,13 +66,25 @@ function roleSeenBefore(j, db) {
 
 export function facts(j, db, { agencies = new Set(), now = Date.now() } = {}) {
   const hasPublisher = j.company_slug != null && j.date != null;
-  const key = normCompany(j.company);
+  const roles = {
+    publisherRoles: hasPublisher ? publisherRoles(j, db, now) : null,
+    roleSeenBefore: hasPublisher ? roleSeenBefore(j, db) : null,
+  };
+  if (j.board != null) { // company board: a Market percentile would describe the Owner's choice of companies; the publisher is the Employer
+    return {
+      salaryPercentile: null,
+      applicants: null,
+      views: null,
+      ...roles,
+      isAgency: false,
+      onSites: j.date != null ? onSites(j, db) : null,
+    };
+  }
   return {
     salaryPercentile: salaryPercentile(j, db, now),
     applicants: j.applicants ?? null,
     views: j.views ?? null,
-    publisherRoles: hasPublisher ? publisherRoles(j, db, now) : null,
-    roleSeenBefore: hasPublisher ? roleSeenBefore(j, db) : null,
-    isAgency: j.company != null && agencies.has(key),
+    ...roles,
+    isAgency: j.company != null && agencies.has(normCompany(j.company)),
   };
 }

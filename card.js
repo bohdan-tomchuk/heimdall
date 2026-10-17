@@ -32,11 +32,19 @@ function english(j) {
   return (langs ?? []).find((l) => /англ|english/i.test(l)) ?? null;
 }
 
+function onSitesLine(twin) {
+  if (!twin) return 'на Djinni: ще немає';
+  const sign = twin.lagDays >= 0 ? '+' : '';
+  return `на ${SOURCES[twin.source]}: так (${sign}${twin.lagDays} дн.)`;
+}
+
 function factLines(j, f) {
   const percentile = f.salaryPercentile != null ? ` (вище, ніж у ${f.salaryPercentile}% Ринку за 90 днів)` : '';
-  const lines = [`Зарплата: ${salaryText(j)}${percentile}`];
+  const salary = j.board != null ? (j.salary_raw ?? 'вилку не вказано') : salaryText(j);
+  const lines = [`Зарплата: ${salary}${percentile}`];
   if (f.applicants != null || f.views != null) lines.push(`Відгуків: ${f.applicants ?? '—'}, переглядів: ${f.views ?? '—'}`);
   if (f.publisherRoles != null) lines.push(`Ролей Публікатора за рік: ${f.publisherRoles}${f.roleSeenBefore ? ', ця Роль уже відкривалася' : ''}`);
+  if (f.onSites !== undefined) lines.push(onSitesLine(f.onSites));
   return lines;
 }
 
