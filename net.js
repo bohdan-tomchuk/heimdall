@@ -35,13 +35,13 @@ export function createFetcher(drv, { maxRate = 1, log = console.log } = {}) {
   }
 
   // -> { status, url, html }: 200 job page, 404 no job, 299 200-but-not-a-job-page, other = parked (retry later).
-  async function get(id, url) {
+  async function get(id, url, init = {}) {
     let blocks = 0, firstBlockAt = 0;
     for (;;) {
       await slot();
       let res, html;
       try {
-        res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(30 * SEC) });
+        res = await fetch(url, { ...init, headers: { ...HEADERS, ...init.headers }, signal: AbortSignal.timeout(30 * SEC) });
         html = await res.text();
       } catch (e) {
         pause(30 * SEC, `network error: ${e.cause?.code ?? e.name}`); // offline / DNS / timeout: poll every 30s

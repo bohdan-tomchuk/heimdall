@@ -8,6 +8,7 @@ import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
 import * as recruitee from '../drivers/recruitee.js';
 import * as smartrecruiters from '../drivers/smartrecruiters.js';
+import * as workday from '../drivers/workday.js';
 
 test('board list: comments, several boards per line', () => {
   const rows = parseBoards('# my boards\n\nN-iX | greenhouse:nix\nAcme Corp | greenhouse:acme greenhouse:acme-ua # two\n');
@@ -367,4 +368,63 @@ test('smartrecruiters pass: a changed list entry re-requests its detail and make
   A.equal(asked.length, 2);
   A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 2);
   A.equal(app.prepare('SELECT title t FROM jobs').get().t, 'Renamed role');
+});
+
+const wdList = () => srFixture('workday-list');
+const wdDetail = () => srFixture('workday-posting');
+const WD_SLUG = 'lnw.wd5/SciPlayExternalCareersSite';
+const wdGet = (asked) => async (id, url, init) => {
+  asked.push({ url, init });
+  const offset = init?.body ? JSON.parse(init.body).offset : null;
+  if (offset === null) return { status: 200, html: JSON.stringify(wdDetail()) };
+  const all = wdList().jobPostings;
+  return { status: 200, html: JSON.stringify({ total: offset ? 0 : all.length, jobPostings: all.slice(offset, offset + 20) }) };
+};
+
+test('workday list: POSTs pages up to total, ids carry the tenant host', async () => {
+  const asked = [];
+  const items = await workday.list(WD_SLUG, { get: wdGet(asked) });
+  A.equal(items.length, wdList().jobPostings.length);
+  A.equal(asked[0].init.method, 'POST');
+  A.equal(asked[0].url, 'https://lnw.wd5.myworkdayjobs.com/wday/cxs/lnw/SciPlayExternalCareersSite/jobs');
+  A.equal(asked.length, Math.ceil(items.length / 20));
+  const kiev = items.find((i) => i.id === 'lnw.wd5:R322833');
+  A.ok(kiev);
+  A.equal(kiev.url, 'https://lnw.wd5.myworkdayjobs.com/SciPlayExternalCareersSite/job/Kiev-Ukraine/Senior-Unity-Developer_R322833');
+  A.equal(new Set(items.map((i) => i.id)).size, items.length);
+  A.ok(!('postedOn' in kiev.posting));
+});
+
+test('workday parse: real list entry plus detail fixtures', () => {
+  const info = wdDetail().jobPostingInfo;
+  const entry = wdList().jobPostings.find((p) => p.externalPath.endsWith(info.jobPostingId));
+  const j = workday.parse({ ...entry, detail: info }, { company: 'SciPlay' });
+  A.equal(j.title, 'Senior Unity Developer');
+  A.equal(j.company, 'SciPlay');
+  A.equal(j.date, '2026-09-23');
+  A.equal(j.location, 'Kiev, Ukraine (Hybrid)');
+  A.equal(j.url, info.externalUrl);
+  A.equal(j.apply_form, 'external');
+  A.equal(j.apply_url, info.externalUrl);
+  A.match(j.description, /^SciPlay is a leading developer/);
+  A.ok(!/<\/?[a-z]|&nbsp;|&amp;/i.test(j.description));
+  A.ok(accessibleFromUkraine(j));
+});
+
+test('workday pass: details only for new Vacancies, saved with description', async () => {
+  const entries = wdList().jobPostings.slice(0, 3);
+  const info = wdDetail().jobPostingInfo;
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const asked = [];
+  const drivers = { workday: {
+    ...workday,
+    list: async (slug) => entries.map(({ postedOn: _, ...posting }) => ({ id: `lnw.wd5:${posting.externalPath.split('_').pop()}`, url: `https://x${posting.externalPath}`, posting })),
+    detail: async (slug, { id }) => { asked.push(id); return info; },
+  } };
+  const rows = parseBoards(`SciPlay | workday:${WD_SLUG}`);
+  const run = () => runBoards({ rows, app, raw, drivers, send: async () => ({ message_id: 1 }), edit: async () => {}, log: () => {} });
+  await run(); await run();
+  A.equal(asked.length, 3);
+  A.equal(app.prepare("SELECT count(*) n FROM jobs WHERE source = 'workday' AND length(description) > 200 AND id LIKE 'lnw.wd5:R%'").get().n, 3);
+  A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 3);
 });

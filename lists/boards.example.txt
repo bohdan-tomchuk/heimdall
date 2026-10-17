@@ -3,3 +3,4 @@ N-iX | greenhouse:nix
 Ajax Systems | lever:ajax
 Brainstack | recruitee:brainstack
 Playtech | smartrecruiters:playtech
+SciPlay | workday:lnw.wd5/SciPlayExternalCareersSite
