@@ -50,3 +50,5 @@ export function classify(j) {
 
 const SEGMENT_GRADES = new Set(['middle', 'middle/senior', 'senior']);
 export const inSegment = (j) => ['high', 'medium'].includes(j.stack_tier) && SEGMENT_GRADES.has(j.grade);
+// Company boards rarely state a grade: an unknown one stays in the Segment (junior and lead+ do not).
+export const inBoardSegment = (j) => ['high', 'medium'].includes(j.stack_tier) && (SEGMENT_GRADES.has(j.grade) || j.grade === 'unknown');

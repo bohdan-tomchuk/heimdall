@@ -1,0 +1,2 @@
+# Company | platform:slug [platform:slug ...]
+N-iX | greenhouse:nix

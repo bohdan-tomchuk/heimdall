@@ -1,0 +1,54 @@
+{
+ "absolute_url": "https://careers.n-ix.com/jobs/4994532101?gh_jid=4994532101",
+ "data_compliance": [
+  {
+   "type": "gdpr",
+   "requires_consent": false,
+   "requires_processing_consent": false,
+   "requires_retention_consent": false,
+   "retention_period": null,
+   "demographic_data_consent_applies": false
+  }
+ ],
+ "internal_job_id": 4530402101,
+ "location": {
+  "name": "Poland; Ukraine"
+ },
+ "metadata": null,
+ "id": 4994532101,
+ "updated_at": "2026-10-12T05:59:11-04:00",
+ "requisition_id": "5893",
+ "title": "Junior Data Engineer (6-Month Engagement)",
+ "company_name": "N-iX",
+ "first_published": "2026-10-01T05:10:51-04:00",
+ "language": "en",
+ "application_deadline": null,
+ "content": "&lt;div&gt;\n&lt;p&gt;&lt;strong&gt;N-iX is looking for a Junior Data Engineer&lt;/strong&gt; to join a data-focused team supporting the day-to-day operations and ongoing development of enterprise data solutions. This is a &lt;strong&gt;6-month engagement&lt;/strong&gt; with an opportunity to gain hands-on experience working with modern cloud data platforms, large-scale datasets, and production data pipelines.&lt;/p&gt;\n&lt;p&gt;You will work closely with experienced Data Engineers, contributing to pipeline maintenance, troubleshooting, onboarding new data sources, and implementing well-defined enhancements across the data platform. This role is ideal for engineers with 1-2 years of professional experience who want to deepen their expertise in data engineering and cloud technologies.&lt;/p&gt;\n&lt;h2&gt;About the Role&lt;/h2&gt;\n&lt;p&gt;As a Junior Data Engineer, you will help ensure the reliability and quality of data pipelines that support business-critical analytics and reporting. You&#39;ll participate in monitoring, troubleshooting, testing, and implementing data processing logic while following established engineering standards and delivery practices.&lt;/p&gt;\n&lt;p&gt;Under the guidance of senior team members, you will contribute to data ingestion processes, validation activities, technical documentation, and operational support, gaining exposure to modern technologies such as Azure, Databricks, PySpark, and Snowflake.&lt;/p&gt;\n&lt;h2&gt;Responsibilities&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;Monitor and support scheduled and event-driven data pipelines, data processing jobs, reporting refreshes, and data quality checks.&lt;/li&gt;\n&lt;li&gt;Execute standard data ingestion and refresh activities from multiple sources, including APIs, CSV files, syndicated datasets, and configuration inputs.&lt;/li&gt;\n&lt;li&gt;Implement well-defined Python, PySpark, and SQL changes, including new filters, transformations, mappings, validation rules, and minor pipeline enhancements.&lt;/li&gt;\n&lt;li&gt;Perform schema validation, reconciliation checks, regression testing, and source-to-target data verification.&lt;/li&gt;\n&lt;li&gt;Investigate pipeline failures, validation issues, missing data, rejected files, and reporting discrepancies.&lt;/li&gt;\n&lt;li&gt;Troubleshoot first-line operational incidents using logs, job outputs, and monitoring tools.&lt;/li&gt;\n&lt;li&gt;Escalate complex technical or business-data issues with clear diagnostic information and supporting evidence.&lt;/li&gt;\n&lt;li&gt;Maintain technical documentation, deployment notes, runbooks, configuration files, and operational records.&lt;/li&gt;\n&lt;li&gt;Follow established engineering practices, including Git workflows, pull requests, code reviews, testing, and deployment procedures.&lt;/li&gt;\n&lt;li&gt;Support onboarding of new data sources and contribute to continuous improvement initiatives.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;Requirements&lt;/h2&gt;\n&lt;h3&gt;Must Have&lt;/h3&gt;\n&lt;ul&gt;\n&lt;li&gt;1-2 years of professional experience in Data Engineering, ETL/ELT development, Analytics Engineering, or Data Support roles.&lt;/li&gt;\n&lt;li&gt;Good working knowledge of &lt;strong&gt;Python&lt;/strong&gt; and &lt;strong&gt;SQL&lt;/strong&gt;.&lt;/li&gt;\n&lt;li&gt;Understanding of data pipelines, data transformations, batch processing, and ETL/ELT concepts.&lt;/li&gt;\n&lt;li&gt;Familiarity with relational databases and data warehouse concepts.&lt;/li&gt;\n&lt;li&gt;Experience working with API integrations and file-based data processing (CSV, Parquet, etc.).&lt;/li&gt;\n&lt;li&gt;Hands-on experience with &lt;strong&gt;Git&lt;/strong&gt;, version control workflows, pull requests, and code reviews.&lt;/li&gt;\n&lt;li&gt;Understanding of data quality principles, including validation, reconciliation, schema checks, and error handling.&lt;/li&gt;\n&lt;li&gt;Ability to analyze logs, troubleshoot issues, and communicate findings clearly.&lt;/li&gt;\n&lt;li&gt;Strong analytical and problem-solving skills.&lt;/li&gt;\n&lt;li&gt;Intermediate or higher English level.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h3&gt;Nice to Have&lt;/h3&gt;\n&lt;ul&gt;\n&lt;li&gt;Experience with &lt;strong&gt;Azure Data Factory&lt;/strong&gt;, &lt;strong&gt;Azure Databricks&lt;/strong&gt;, &lt;strong&gt;PySpark&lt;/strong&gt;, &lt;strong&gt;Snowflake&lt;/strong&gt;, &lt;strong&gt;Delta Lake&lt;/strong&gt;, &lt;strong&gt;Azure Data Lake Storage&lt;/strong&gt;, or similar cloud data technologies.&lt;/li&gt;\n&lt;li&gt;Exposure to modern data platform architectures, including Medallion (Bronze-Silver-Gold) data processing patterns.&lt;/li&gt;\n&lt;li&gt;Familiarity with &lt;strong&gt;Power BI&lt;/strong&gt; or other BI/reporting platforms.&lt;/li&gt;\n&lt;li&gt;Knowledge of cloud environments and DevOps practices.&lt;/li&gt;\n&lt;li&gt;Experience with data validation frameworks such as Pandera.&lt;/li&gt;\n&lt;li&gt;Understanding of CI/CD pipelines and deployment processes.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;h2&gt;What Makes You a Great Fit&lt;/h2&gt;\n&lt;ul&gt;\n&lt;li&gt;You enjoy working with data and solving technical problems.&lt;/li&gt;\n&lt;li&gt;You are detail-oriented and take ownership of the quality of your work.&lt;/li&gt;\n&lt;li&gt;You are comfortable working within established processes while continuously learning new technologies.&lt;/li&gt;\n&lt;li&gt;You communicate clearly and collaborate effectively with technical and non-technical stakeholders.&lt;/li&gt;\n&lt;li&gt;You are proactive, curious, and eager to grow your data engineering skills in a production environment.&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;&amp;nbsp;&lt;/p&gt;\n&lt;/div&gt;&lt;div class=&quot;content-conclusion&quot;&gt;&lt;p&gt;&lt;strong&gt;We offer*:&lt;/strong&gt;&lt;/p&gt;\n&lt;ul&gt;\n&lt;li&gt;Flexible working format - remote, office-based or flexible&lt;/li&gt;\n&lt;li&gt;A competitive salary and good compensation package&lt;/li&gt;\n&lt;li&gt;Personalized career growth&lt;/li&gt;\n&lt;li&gt;Professional development tools (mentorship program, tech talks and trainings, centers of excellence, and more)&lt;/li&gt;\n&lt;li&gt;Active tech communities with regular knowledge sharing&lt;/li&gt;\n&lt;li&gt;Education reimbursement&lt;/li&gt;\n&lt;li&gt;Memorable anniversary presents&lt;/li&gt;\n&lt;li&gt;Corporate events and team buildings&lt;/li&gt;\n&lt;li&gt;Other location-specific benefits&lt;/li&gt;\n&lt;/ul&gt;\n&lt;p&gt;*not applicable for freelancers&lt;/p&gt;&lt;/div&gt;",
+ "departments": [
+  {
+   "id": 4031228101,
+   "name": "Nestle Team",
+   "child_ids": [],
+   "parent_id": 4033371101
+  }
+ ],
+ "offices": [
+  {
+   "id": 4007785101,
+   "name": "Poland",
+   "location": null,
+   "child_ids": [],
+   "parent_id": 4040782101
+  },
+  {
+   "id": 4007784101,
+   "name": "Ukraine",
+   "location": null,
+   "child_ids": [],
+   "parent_id": null
+  }
+ ],
+ "ai_disclaimer": null,
+ "include_ai_disclaimer": null,
+ "ai_opt_out_request_url": null
+}

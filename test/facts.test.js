@@ -48,15 +48,12 @@ test('Role seen before: same title by the publisher more than 30 days earlier', 
   A.equal(facts(get(d, 1), d, { now: NOW }).roleSeenBefore, false);
 });
 
-test('Target / Agency marks come from lists, ignoring case and legal suffixes', () => {
+test('Agency mark comes from the list, ignoring case and legal suffixes', () => {
   const d = db();
   add(d, { id: 1, company: 'Acme LLC' });
-  const f = facts(get(d, 1), d, { now: NOW, target: new Set([normCompany('ACME')]), agencies: new Set() });
-  A.equal(f.isTarget, true);
-  A.equal(f.isAgency, false);
-  const html = renderCard(get(d, 1), { ...f, isAgency: true });
-  A.match(html, /Цільова компанія/);
-  A.match(html, /Агенція/);
+  const f = facts(get(d, 1), d, { now: NOW, agencies: new Set([normCompany('ACME')]) });
+  A.equal(f.isAgency, true);
+  A.match(renderCard(get(d, 1), f), /Агенція/);
 });
 
 test('card shows all Facts, header, escapes HTML and stays under 4096', () => {

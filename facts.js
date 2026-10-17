@@ -55,7 +55,7 @@ function roleSeenBefore(j, db) {
     .some((r) => normTitle(r.title) === title && (t - Date.parse(r.date)) / DAY > 30);
 }
 
-export function facts(j, db, { target = new Set(), agencies = new Set(), now = Date.now() } = {}) {
+export function facts(j, db, { agencies = new Set(), now = Date.now() } = {}) {
   const hasPublisher = j.company_slug != null && j.date != null;
   const key = normCompany(j.company);
   return {
@@ -64,7 +64,6 @@ export function facts(j, db, { target = new Set(), agencies = new Set(), now = D
     views: j.views ?? null,
     publisherRoles: hasPublisher ? publisherRoles(j, db, now) : null,
     roleSeenBefore: hasPublisher ? roleSeenBefore(j, db) : null,
-    isTarget: j.company != null && target.has(key),
     isAgency: j.company != null && agencies.has(key),
   };
 }

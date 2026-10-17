@@ -15,6 +15,7 @@ import { findTwin } from './twin.js';
 import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
 import { APPLICATION_DDL, styleSamples } from './applications.js';
+import { runBoards, loadBoards } from './boards.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
 export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
@@ -22,6 +23,7 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
   state TEXT NOT NULL,       -- discovered | fetched | ready | sent | done
   silent INTEGER NOT NULL,   -- 1 = first pass: no Card
   discovered_at TEXT NOT NULL,
+  board TEXT,                -- company board slug (null for site Sources)
   PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
 // A sent Card's Telegram message, and the Twins folded into it ("also on <Source>").
@@ -50,22 +52,30 @@ const TWIN_DAYS = 30; // Twin candidates: Segment Vacancies with a Card from the
 export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer silence may have lost Vacancies
 export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMARY KEY, ok_at TEXT NOT NULL) WITHOUT ROWID';
 
+export function initDb(app, raw) {
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
+  ensureJobsColumns(app);
+  if (!app.prepare('PRAGMA table_info(live)').all().some((c) => c.name === 'board')) app.exec('ALTER TABLE live ADD COLUMN board TEXT');
+  raw.exec(RAW_DDL);
+}
+
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
-//       lists: {target, agencies} Sets for Card marks; send(text) -> Promise<{message_id}>;
+//       lists: {agencies} Set for the Card mark; send(text) -> Promise<{message_id}>;
 //       loadProfile() -> Profile (optional): throws when profile.json is missing; the Submission Package is then skipped, Card and Draft go on;
 //       fetchText(url) -> Promise<html> (optional): company page/site loader for the Draft context;
 //       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass'; cv: CV text for the prompt;
+//       silent(item) -> bool (optional): no Card for this discovered item; default: the first pass of the Source;
+//       wanted(job) -> bool (optional): the job is worth a Card; default: the Segment;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
-  ensureJobsColumns(app);
-  raw.exec(RAW_DDL);
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, silent, wanted = inSegment, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
+  initDb(app, raw);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
+  const isSilent = silent ?? (() => first);
   const known = (id) => app.prepare('SELECT 1 FROM live WHERE source = ? AND id = ? UNION ALL SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(source, id, source, id)
     || raw.prepare('SELECT 1 FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
   const now = () => new Date().toISOString();
-  const addLive = app.prepare('INSERT INTO live VALUES (?, ?, ?, ?, ?, ?)');
+  const addLive = app.prepare('INSERT INTO live VALUES (?, ?, ?, ?, ?, ?, ?)');
   const setState = app.prepare('UPDATE live SET state = ? WHERE source = ? AND id = ?');
   const stats = { discovered: 0, sent: 0, failed: 0 };
 
@@ -83,10 +93,17 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       log(`${source} catch-up failed, retrying next pass: ${e.message}`);
     }
   }
-  for (const { id, url } of items) {
-    if (known(id)) continue;
-    addLive.run(source, id, url, 'discovered', +first, now());
-    stats.discovered++;
+  app.exec('BEGIN'); // a crash mid-discovery must not leave a half-known board that would stop being silent
+  try {
+    for (const item of items) {
+      if (known(item.id)) continue;
+      addLive.run(source, item.id, item.url, 'discovered', +isSilent(item), now(), item.board ?? null);
+      stats.discovered++;
+    }
+    app.exec('COMMIT');
+  } catch (e) {
+    app.exec('ROLLBACK');
+    throw e;
   }
 
   const stored = (j) => {
@@ -131,13 +148,13 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       }
       if (state === 'fetched') {
         const p = raw.prepare('SELECT url, html, fetched_at FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
-        const j = parse({ id, url: p.url, html: gunzipSync(p.html).toString('utf8'), fetchedAt: p.fetched_at });
-        j.source = source; j.fetched_at = p.fetched_at; j.in_export = +inSegment(j);
+        const j = parse({ id, url: p.url, html: gunzipSync(p.html).toString('utf8'), fetchedAt: p.fetched_at, board: row.board });
+        j.id = id; j.source = source; j.fetched_at = p.fetched_at; j.board = row.board; j.in_export = +wanted(j);
         app.prepare(JOBS_INSERT).run(...jobValues(j));
-        const wanted = inSegment(j) && j.is_active && !row.silent;
+        const carded = !!j.in_export && j.is_active && !row.silent;
         let profile = null;
-        if (wanted && loadProfile) { try { profile = loadProfile(); } catch { /* no profile: no experience filter */ } }
-        move(wanted && !exceedsExperience(profile, j) ? 'ready' : 'done');
+        if (carded && loadProfile) { try { profile = loadProfile(); } catch { /* no profile: no experience filter */ } }
+        move(carded && !exceedsExperience(profile, j) ? 'ready' : 'done');
       }
       if (state === 'ready') {
         const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(source, id);
@@ -218,7 +235,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { createFetcher, HEADERS } = await import('./net.js');
   const { sendMessage, editMessageText } = await import('./telegram.js');
   const { runCli, DEFAULT_CMD } = await import('./llm.js');
-  const { readFileSync } = await import('node:fs');
+  const { readFileSync, existsSync } = await import('node:fs');
   const cvFile = process.env.CV_FILE ?? 'cv/cv.json';
   let cv;
   try { cv = readFileSync(cvFile, 'utf8'); } catch { console.error(`CV not found at ${cvFile} (set CV_FILE; the CV stays outside git)`); process.exit(1); }
@@ -228,15 +245,45 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   const raw = new DatabaseSync(process.env.RAW_DB ?? 'raw.db');
-  const lists = { target: loadList(process.env.TARGET_LIST ?? 'lists/target.txt'), agencies: loadList(process.env.AGENCY_LIST ?? 'lists/agencies.txt') };
+  const lists = { agencies: loadList(process.env.AGENCY_LIST ?? 'lists/agencies.txt') };
   for (const db of [app, raw]) db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
+  const common = {
+    app, raw, lists, log,
+    fetchText: async (url) => {
+      const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    },
+    llm: (prompt) => runCli(llmCmd, prompt),
+    model: llmCmd,
+    cv,
+    loadProfile: () => loadProfile(process.env.PROFILE_FILE ?? 'profile.json'),
+    send: (text, extra) => sendMessage(token, chat, text, extra),
+    edit: (messageId, text, extra) => editMessageText(token, chat, messageId, text, extra),
+  };
+  // Company boards go first; a missing list file means none, a broken one stops the run with its line number.
+  const boardsFile = process.env.BOARDS_LIST ?? 'lists/boards.txt';
+  if (existsSync(boardsFile)) {
+    const rows = loadBoards(boardsFile);
+    const drivers = {};
+    for (const platform of new Set(rows.flatMap((r) => r.boards.map((b) => b.platform)))) {
+      const drv = await import(`./drivers/${platform}.js`);
+      const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
+      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }) };
+    }
+    try {
+      log('boards pass:', await runBoards({ ...common, rows, drivers }));
+    } catch (e) {
+      log(`boards pass failed: ${e.message}`);
+    }
+  }
   for (const source of (process.env.SOURCE ?? 'djinni,dou').split(',')) {
     const drv = await import(`./drivers/${source}.js`);
     drv.prepare?.();
     const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
     try {
       const stats = await runPass({
-        source, app, raw, lists, log,
+        ...common, source,
         catchup: async ({ lastId, feed }) => {
           if (drv.catchupItems) return drv.catchupItems({ lastId, feed }); // derived from ids alone, no request
           const res = await fetch(drv.sitemapUrl, { headers: HEADERS, signal: AbortSignal.timeout(60_000) });
@@ -254,17 +301,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           const j = drv.parseJob({ id, url, html, fetchedAt, $: cheerio.load(html) });
           return Object.assign(j, classify(j));
         },
-        fetchText: async (url) => {
-          const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return res.text();
-        },
-        llm: (prompt) => runCli(llmCmd, prompt),
-        model: llmCmd,
-        cv,
-        loadProfile: () => loadProfile(process.env.PROFILE_FILE ?? 'profile.json'),
-        send: (text, extra) => sendMessage(token, chat, text, extra),
-        edit: (messageId, text, extra) => editMessageText(token, chat, messageId, text, extra),
       });
       log(`${source} pass:`, stats);
     } catch (e) {

@@ -24,7 +24,7 @@ export function formText(j) {
   }
 }
 
-const SOURCES = { djinni: 'Djinni', dou: 'DOU' };
+const SOURCES = { djinni: 'Djinni', dou: 'DOU', greenhouse: 'Greenhouse' };
 
 function english(j) {
   let langs = j.languages;
@@ -65,7 +65,7 @@ function assessmentLines(a) {
 
 export function renderCard(j, f, twins = [], assessments = null) {
   const head = [j.work_format, j.grade, english(j)].filter(Boolean).join(' · ');
-  const marks = f ? [f.isTarget && '⭐ Цільова компанія', f.isAgency && '🏢 Агенція'].filter(Boolean) : [];
+  const marks = f ? [f.isAgency && '🏢 Агенція'].filter(Boolean) : [];
   const sourceName = SOURCES[j.source] ?? j.source;
   const lines = [
     `<b>${esc(cap(j.title, 150))}</b>`,
