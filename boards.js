@@ -9,7 +9,7 @@ import { JOBS_INSERT, jobValues } from './store.js';
 
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
-export const PLATFORMS = new Set(['greenhouse', 'lever', 'recruitee']);
+export const PLATFORMS = new Set(['greenhouse', 'lever', 'recruitee', 'smartrecruiters']);
 
 export function parseBoards(text) {
   const rows = [];
@@ -43,7 +43,9 @@ const BOARD_STATE_DDL = 'CREATE TABLE IF NOT EXISTS board_state (source TEXT NOT
 // Each board that loaded is reconciled with the Vacancies already known for it: a changed posting is a new Revision
 // (a Card only if the edit moved it into the Segment), a missing one gets a closing date, a returned one loses it.
 // A board that did not load closes nothing; a board dropped from the list is not touched at all.
-// deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], parse(posting,{company}) } }, plus runPass deps.
+// A driver whose list lacks the text has detail(slug, item) -> detail JSON; it is asked only for postings not known yet
+// (and for known ones whose list entry changed). The stored posting is then the list entry plus `detail`.
+// deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], detail?(slug,item), parse(posting,{company}) } }, plus runPass deps.
 export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...deps }) {
   initDb(app, raw);
   const stateIsNew = !app.prepare("SELECT 1 FROM sqlite_master WHERE name = 'board_state'").get();
@@ -58,6 +60,7 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
     // A board is silent until it has been through a pass; one dropped from the list and back again starts silent again.
     const active = new Set(app.prepare('SELECT board FROM board_state WHERE source = ?').all(platform).map((r) => r.board));
     const postings = new Map();
+    const boardOf = new Map();
     const loaded = new Set();
     let failed = false;
 
@@ -66,7 +69,8 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
       j.company_slug = board;
       return Object.assign(j, classify(j));
     };
-    const reconcile = (slug, listed) => {
+    const withDetail = async (slug, item) => (drv.detail ? { ...item.posting, detail: await drv.detail(slug, item) } : item.posting);
+    const reconcile = async (slug, listed) => {
       const present = new Set(listed.map((i) => i.id));
       const known = new Map(app.prepare('SELECT * FROM jobs WHERE source = ? AND board = ?').all(platform, slug).map((j) => [String(j.id), j]));
       for (const [id, old] of known) {
@@ -76,8 +80,16 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
         }
         if (old.closed_at != null) app.prepare('UPDATE jobs SET closed_at = NULL WHERE source = ? AND id = ?').run(platform, old.id);
         const prev = raw.prepare('SELECT revision, html FROM raw WHERE source = ? AND id = ? AND status = 200 ORDER BY revision DESC LIMIT 1').get(platform, id);
-        const posting = postings.get(id);
-        if (!prev || hashOf(JSON.parse(gunzipSync(prev.html).toString('utf8'))) === hashOf(posting)) continue;
+        if (!prev) continue;
+        const { detail: _, ...prevListed } = JSON.parse(gunzipSync(prev.html).toString('utf8'));
+        if (hashOf(prevListed) === hashOf(postings.get(id))) continue;
+        let posting;
+        try {
+          posting = await withDetail(slug, listed.find((i) => i.id === id));
+        } catch (e) {
+          log(`${platform}:${slug} detail of ${id} failed: ${e.message}`);
+          continue;
+        }
         raw.prepare('INSERT INTO raw (source, id, revision, status, url, html, fetched_at) VALUES (?, ?, ?, 200, ?, ?, ?)')
           .run(platform, id, prev.revision + 1, old.url, gzipSync(JSON.stringify(posting)), passAt);
         const j = toJob(posting, slug);
@@ -94,8 +106,8 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
         for (const { slug } of boards) {
           try {
             const listed = (await drv.list(slug)).map((i) => ({ ...i, id: String(i.id) }));
-            for (const { id, posting } of listed) postings.set(id, posting);
-            reconcile(slug, listed);
+            for (const { id, posting } of listed) { postings.set(id, posting); boardOf.set(id, slug); }
+            await reconcile(slug, listed);
             loaded.add(slug);
             for (const { id, url } of listed) items.push({ id, url, board: slug });
           } catch (e) {
@@ -109,7 +121,17 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
       wanted,
       // Not listed: gone from the board (404), unless a board failed to load, then it is only unknown (parked).
       fetchPage: async (id, url) => {
-        if (postings.has(String(id))) return { status: 200, url, html: JSON.stringify(postings.get(String(id))) };
+        const key = String(id);
+        if (postings.has(key)) {
+          const slug = boardOf.get(key);
+          try {
+            const posting = await withDetail(slug, { id: key, url, posting: postings.get(key) });
+            return { status: 200, url, html: JSON.stringify(posting) };
+          } catch (e) {
+            log(`${platform}:${slug} detail of ${id} failed: ${e.message}`);
+            return { status: 503, url };
+          }
+        }
         return { status: failed ? 503 : 404, url };
       },
       parse: ({ html, board }) => toJob(JSON.parse(html), board),

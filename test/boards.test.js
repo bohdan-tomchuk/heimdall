@@ -7,6 +7,7 @@ import { accessibleFromUkraine } from '../classifier.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
 import * as recruitee from '../drivers/recruitee.js';
+import * as smartrecruiters from '../drivers/smartrecruiters.js';
 
 test('board list: comments, several boards per line', () => {
   const rows = parseBoards('# my boards\n\nN-iX | greenhouse:nix\nAcme Corp | greenhouse:acme greenhouse:acme-ua # two\n');
@@ -284,4 +285,86 @@ test('recruitee list reads the company subdomain; a recruitee pass stores board 
   A.deepEqual({ ...app.prepare('SELECT source, board, company FROM jobs').get() }, { source: 'recruitee', board: 'brainstack', company: 'Brainstack' });
   A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 1);
   A.equal(sent.length, 0);
+});
+
+const srFixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'));
+const srList = () => srFixture('smartrecruiters-list');
+const srDetail = () => srFixture('smartrecruiters-posting');
+
+test('smartrecruiters parse: real list entry plus detail fixtures', () => {
+  const detail = srDetail();
+  const entry = srList().content.find((p) => p.id === detail.id);
+  const j = smartrecruiters.parse({ ...entry, detail }, { company: 'Playtech' });
+  A.equal(j.id, detail.id);
+  A.equal(j.title, 'Composer / Sound Designer');
+  A.equal(j.company, 'Playtech');
+  A.equal(j.date, '2026-10-15');
+  A.equal(j.location, 'Sofia, Bulgaria (Remote)');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.equal(j.url, detail.postingUrl);
+  A.equal(j.apply_url, detail.applyUrl);
+  A.ok(j.description.length > 200);
+  A.ok(!/<\/?[a-z]|&nbsp;|&amp;/i.test(j.description));
+  const hybrid = srList().content.find((p) => p.location.hybrid);
+  A.match(smartrecruiters.parse(hybrid, { company: 'Playtech' }).location, /\(Hybrid\)$/);
+});
+
+test('smartrecruiters list pages through totalFound', async () => {
+  const asked = [];
+  const entry = srList().content[0];
+  const get = async (id, url) => {
+    asked.push(url);
+    const offset = +new URL(url).searchParams.get('offset');
+    return { status: 200, html: JSON.stringify({ totalFound: 150, content: Array.from({ length: offset ? 50 : 100 }, (_, i) => ({ ...entry, id: String(offset + i) })) }) };
+  };
+  const items = await smartrecruiters.list('playtech', { get });
+  A.equal(items.length, 150);
+  A.equal(asked.length, 2);
+  A.match(asked[1], /offset=100/);
+});
+
+test('smartrecruiters pass: details only for new Vacancies, none on a repeat pass', async () => {
+  const entries = srList().content;
+  const detail = srDetail();
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const asked = [];
+  let listed = entries.slice(0, 1);
+  const drivers = { smartrecruiters: {
+    ...smartrecruiters,
+    list: async () => listed.map((posting) => ({ id: posting.id, url: `https://x/${posting.id}`, posting })),
+    detail: async (slug, { id }) => { asked.push(id); return { ...detail, id }; },
+  } };
+  const rows = [{ company: 'Playtech', boards: [{ platform: 'smartrecruiters', slug: 'playtech' }] }];
+  const run = () => runBoards({ rows, app, raw, drivers, send: async () => ({ message_id: 1 }), edit: async () => {}, log: () => {} });
+  await run();
+  A.equal(asked.length, 1);
+  listed = entries;
+  await run(); await run();
+  A.equal(asked.length, entries.length);
+  A.deepEqual(new Set(asked).size, entries.length);
+  const stored = app.prepare('SELECT count(*) n FROM jobs WHERE source = ? AND length(description) > 200').get('smartrecruiters');
+  A.equal(stored.n, entries.length);
+  A.deepEqual(parseBoards('Playtech | smartrecruiters:playtech')[0].boards, [{ platform: 'smartrecruiters', slug: 'playtech' }]);
+});
+
+test('smartrecruiters pass: a changed list entry re-requests its detail and makes a Revision', async () => {
+  const [entry] = srList().content;
+  const detail = srDetail();
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const asked = [];
+  let title = entry.name;
+  const drivers = { smartrecruiters: {
+    ...smartrecruiters,
+    list: async () => [{ id: entry.id, url: 'https://x', posting: { ...entry, name: title } }],
+    detail: async () => { asked.push(1); return detail; },
+  } };
+  const rows = [{ company: 'Playtech', boards: [{ platform: 'smartrecruiters', slug: 'playtech' }] }];
+  const run = () => runBoards({ rows, app, raw, drivers, send: async () => ({ message_id: 1 }), edit: async () => {}, log: () => {} });
+  await run(); await run();
+  A.equal(asked.length, 1);
+  title = 'Renamed role';
+  await run();
+  A.equal(asked.length, 2);
+  A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 2);
+  A.equal(app.prepare('SELECT title t FROM jobs').get().t, 'Renamed role');
 });

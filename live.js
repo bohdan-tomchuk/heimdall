@@ -269,7 +269,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const platform of new Set(rows.flatMap((r) => r.boards.map((b) => b.platform)))) {
       const drv = await import(`./drivers/${platform}.js`);
       const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
-      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }) };
+      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }), detail: drv.detail && ((slug, item) => drv.detail(slug, item, { get: net.get })) };
     }
     try {
       log('boards pass:', await runBoards({ ...common, rows, drivers }));
