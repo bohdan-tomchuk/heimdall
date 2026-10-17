@@ -1,0 +1,99 @@
+{
+ "options_cover_letter": "optional",
+ "locations": [
+  {
+   "id": 208448,
+   "name": "Kyiv",
+   "state": "Kyiv",
+   "country": "Ukraine",
+   "city": "Kyiv",
+   "translations": {
+    "en": {
+     "name": "Kyiv",
+     "city": "Kyiv",
+     "postal_code": null,
+     "street": null,
+     "note": null
+    }
+   },
+   "country_code": "UA",
+   "postal_code": null,
+   "state_code": "30",
+   "street": null,
+   "note": null
+  }
+ ],
+ "sharing_title": "Data Engineer (Mental Health)",
+ "position": 191,
+ "options_salutation": "off",
+ "updated_at": "2026-10-15 15:34:21 UTC",
+ "hybrid": true,
+ "locations_question_required": true,
+ "title": "Data Engineer (Mental Health)",
+ "sharing_description": "Привіт, ми — Brainstack, українська мультипродуктова IT-компанія.Якщо ти шукаєш простір можливостей для постійного масштабування і любиш задачі із зірочкою — тоді тобі до нас. Тут ти знайдеш виклики, ",
+ "close_at": null,
+ "highlight": null,
+ "requirements": null,
+ "created_at": "2026-09-14 14:27:37 UTC",
+ "employment_type_code": "fulltime_permanent",
+ "options_title": "off",
+ "salary": {
+  "max": null,
+  "min": null,
+  "period": null,
+  "currency": null
+ },
+ "education_code": "professional",
+ "state_code": "30",
+ "postal_code": null,
+ "department": "Omna",
+ "dynamic_fields": [],
+ "tags": [],
+ "country_code": "UA",
+ "options_phone": "required",
+ "locations_question_type": "multiple_choice",
+ "locations_question": "What is your preferred work location?",
+ "sharing_image": null,
+ "cover_image": null,
+ "country": "Ukraine",
+ "category_code": "other",
+ "options_cv": "required",
+ "on_site": true,
+ "location": "Remote job",
+ "description": "<p>Привіт, ми —&nbsp;<strong>Brainstack</strong>, українська мультипродуктова IT-компанія.<br>Якщо ти шукаєш простір можливостей для постійного масштабування і любиш задачі із зірочкою — тоді тобі до нас. Тут ти знайдеш виклики, які допоможуть реалізувати твої амбіції, створити профітні бізнеси без ілюзій і перетворити ідеї на успішні IT-продукти. А команда тебе завжди підтримає і не залишить наодинці з челенджами.</p><p>У нашому портфоліо — mobile- та web-застосунки і сервіси з мільйонною аудиторією, що охоплюють різні ніші: Health &amp; Wellness, Mental Health, Astrology, AI, Utilities, Parental Control. А також розвиваємо власний R&amp;D-центр.</p><p>Шукаємо&nbsp;<strong>Data Engineer</strong> в нашу команду <strong>Mental Health застосунку.</strong></p><p><strong>Що на тебе чекає:</strong><br>→ <strong>Робота з продуктом:</strong> це мобільний застосунок, розгорнутий у хмарі, який зараз перебуває на етапі відокремлення в самостійний підрозділ.<br>→ <strong>Сучасний стек:</strong> ти працюватимеш із AWS, GCP, Airflow та Apache Iceberg, використовуючи AI-інструменти (Cursor, ChatGPT) для підвищення ефективності.<br>→ <strong>Вплив на результат:</strong> ти працюватимеш з core-командою, матимеш можливість самостійно приймати рішення та безпосередньо взаємодіяти з бізнесом.</p><p><strong>Про тебе:</strong></p><ul><li><p>Маєш від 2 років комерційного досвіду у сфері Data Engineering;</p></li><li><p>Впевнено володієш Python та маєш практичний досвід роботи з Apache Spark;</p></li><li><p>Працював(-ла) з Apache Airflow для автоматизації та оркестрації пайплайнів;</p></li><li><p>Маєш досвід роботи з AWS або іншими хмарними платформами (GCP буде перевагою);</p></li><li><p>Вмієш працювати з Git та розумієш принципи роботи з реляційними та нереляційними базами даних;</p></li><li><p>Самоорганізований(-а), вмієш чітко комунікувати з бізнесом та аргументувати свої рішення;</p></li><li><p><strong>Буде плюсом:</strong> досвід роботи з маркетинговими джерелами даних (Marketing API, Payment API), досвід з Apache Iceberg або Google BigQuery.</p></li></ul><p><strong>Про твої задачі:</strong></p><ul><li><p>Обслуговувати, мігрувати та підтримувати Data Lake;</p></li><li><p>Підтримувати та розвивати існуючі data pipelines та поточну інфраструктуру;</p></li><li><p>Інтегрувати нові джерела даних та працювати над розвитком дата-платформи як сервісу;</p></li><li><p>Взаємодіяти з внутрішніми користувачами даних для пошуку найефективніших рішень.</p></li></ul><p><strong>Твій шлях до позиції:</strong><br>[HR Interview &gt; Tech+Final Interview &gt; Reference Check &gt; Job Offer]<br><em>Ми не пропонуємо тестове завдання, натомість проведемо ґрунтовне технічне інтерв'ю.</em></p><p>Щоб зосередитись на головному та реалізовувати свій потенціал – важливо мати зручні умови. Тому ми подбали про все: від можливостей для зростання до речей, які просто роблять щоденну роботу комфортнішою.</p><p><strong>Щоб зростати:</strong><br>Ми підтримуємо твої амбіції і прагнення до нового:</p><ul><li><p>покриваємо професійне навчання: курси, сертифікації, тренінги;</p></li><li><p>якщо без іноземної мови ніяк – компенсуємо і її;</p></li><li><p>оплачуємо участь у профільних конференціях, івентах і мітапах;</p></li><li><p>надаємо доступ до електронної бібліотеки;</p></li><li><p>і не забуваємо про регулярний перформанс-рев’ю, щоб бачити твій прогрес.</p></li></ul><p><strong>Щоб працювати комфортно:</strong><br>Маєш усе для фокусу на головному:</p><ul><li><p>гібридний формат, де ти обираєш, як працювати – ремоут чи з офісу;</p></li><li><p>pet-friendly офіс у центрі Києва;</p></li><li><p>сніданки та перекуси в офісі;</p></li><li><p>сучасна техніка;</p></li><li><p>працевлаштування через ФОП;</p></li><li><p>конкурентна винагорода, що відповідає твоїм навичкам і досвіду.</p></li></ul><p><strong>Щоб залишатися в ресурсі:</strong><br>Піклуємося не лише про результати:</p><ul><li><p>21 день відпустки та вихідні на національні свята;</p></li><li><p>100% оплачувані лікарняні;</p></li><li><p>медичне страхування після випробувального терміну;</p></li><li><p>Booking Club;</p></li><li><p>програма амбасадорів.</p></li></ul><p><strong>Відчуваєш фомо-синдром? Приходь у Brainstack та реалізовуй свій потенціал.</strong></p><p>P.S. Термін розгляду CV до 7 робочих днів. Якщо ти не отримаєш відповідь від рекрутера протягом цього часу, це означає, що ми розглянули твоє резюме, але зараз у компанії немає вакансій, які відповідають твоєму досвіду та побажанням.</p>",
+ "guid": "atgro",
+ "published_at": "2026-09-14 14:53:03 UTC",
+ "max_hours": null,
+ "location_question_visible": false,
+ "company_name": "Brainstack",
+ "remote": true,
+ "max_hours_per_week": null,
+ "slug": "data-engineer-mental-health",
+ "mailbox_email": "job.atgro@brainstack.recruitee.com",
+ "careers_apply_url": "https://brainstack.recruitee.com/o/data-engineer-mental-health/c/new",
+ "open_questions": [
+  {
+   "id": 4369711,
+   "position": 1,
+   "options": {},
+   "required": true,
+   "body": "What are your salary expectations per month?",
+   "kind": "string",
+   "translations": {
+    "en": {
+     "body": "What are your salary expectations per month?"
+    }
+   },
+   "open_question_options": []
+  }
+ ],
+ "city": "Kyiv",
+ "id": 2745523,
+ "min_hours": null,
+ "state_name": "Kyiv",
+ "min_hours_per_week": null,
+ "experience_code": "mid_level",
+ "options_photo": "off",
+ "careers_url": "https://brainstack.recruitee.com/o/data-engineer-mental-health",
+ "status": "published"
+}

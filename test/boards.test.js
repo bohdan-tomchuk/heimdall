@@ -6,6 +6,7 @@ import { parseBoards, runBoards } from '../boards.js';
 import { accessibleFromUkraine } from '../classifier.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
+import * as recruitee from '../drivers/recruitee.js';
 
 test('board list: comments, several boards per line', () => {
   const rows = parseBoards('# my boards\n\nN-iX | greenhouse:nix\nAcme Corp | greenhouse:acme greenhouse:acme-ua # two\n');
@@ -242,6 +243,45 @@ test('boards list accepts lever; a lever pass stores board Vacancies and the Car
   await run();
   const row = app.prepare("SELECT source, board, company FROM jobs").get();
   A.deepEqual({ ...row }, { source: 'lever', board: 'eleks', company: 'ELEKS' });
+  A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 1);
+  A.equal(sent.length, 0);
+});
+
+const recruiteeOffer = () => JSON.parse(readFileSync(new URL('./fixtures/recruitee-offer.json', import.meta.url), 'utf8'));
+
+test('recruitee parse: real offer fixture', () => {
+  const offer = recruiteeOffer();
+  const j = recruitee.parse(offer, { company: 'Brainstack' });
+  A.equal(j.id, String(offer.id));
+  A.equal(j.title, offer.title);
+  A.equal(j.company, 'Brainstack');
+  A.equal(j.location, 'Kyiv, Ukraine');
+  A.equal(j.date, offer.published_at.slice(0, 10));
+  A.equal(j.apply_form, 'external');
+  A.equal(j.apply_url, offer.careers_apply_url);
+  A.equal(j.url, offer.careers_url);
+  A.match(j.description, /^Привіт, ми — Brainstack/);
+  A.ok(!/<\/?[a-z]|&nbsp;|&amp;/i.test(j.description));
+  A.equal(j.salary_raw, null);
+  A.equal(recruitee.parse({ ...offer, hybrid: false, on_site: false, remote: true }, { company: 'B' }).work_format, 'Тільки віддалено');
+  A.equal(j.work_format, null);
+});
+
+test('recruitee list reads the company subdomain; a recruitee pass stores board Vacancies', async () => {
+  const asked = [];
+  const get = async (id, url) => { asked.push(url); return { status: 200, html: JSON.stringify({ offers: [recruiteeOffer()] }) }; };
+  const items = await recruitee.list('brainstack', { get });
+  A.deepEqual(asked, ['https://brainstack.recruitee.com/api/offers/']);
+  A.equal(items[0].id, String(recruiteeOffer().id));
+  A.deepEqual(parseBoards('Brainstack | recruitee:brainstack'), [{ company: 'Brainstack', boards: [{ platform: 'recruitee', slug: 'brainstack' }] }]);
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  await runBoards({
+    rows: [{ company: 'Brainstack', boards: [{ platform: 'recruitee', slug: 'brainstack' }] }], app, raw,
+    drivers: { recruitee: { ...recruitee, list: async () => items } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  A.deepEqual({ ...app.prepare('SELECT source, board, company FROM jobs').get() }, { source: 'recruitee', board: 'brainstack', company: 'Brainstack' });
   A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 1);
   A.equal(sent.length, 0);
 });

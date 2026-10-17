@@ -24,7 +24,7 @@ export function formText(j) {
   }
 }
 
-const SOURCES = { djinni: 'Djinni', dou: 'DOU', greenhouse: 'Greenhouse', lever: 'Lever' };
+const SOURCES = { djinni: 'Djinni', dou: 'DOU', greenhouse: 'Greenhouse', lever: 'Lever', recruitee: 'Recruitee' };
 
 function english(j) {
   let langs = j.languages;
