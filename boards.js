@@ -1,8 +1,13 @@
 // Company boards (ATS): the Owner's list of boards -> postings fed into the live pass as one Source per platform.
 // List format: "Company | platform:slug [platform:slug ...]", "#" starts a comment. The list stays out of git (lists/boards.example.txt shows the shape).
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { runPass, initDb } from './live.js';
-import { classify, inBoardSegment } from './classifier.js';
+import { classify, inBoardSegment, accessibleFromUkraine } from './classifier.js';
+import { JOBS_INSERT, jobValues } from './store.js';
+
+const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
 export const PLATFORMS = new Set(['greenhouse']);
 
@@ -27,28 +32,72 @@ export function parseBoards(text) {
 
 export const loadBoards = (path) => parseBoards(readFileSync(path, 'utf8'));
 
+// Sorted-key JSON, so the same posting hashes the same whatever order the platform put its keys in.
+const stable = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+const hashOf = (posting) => createHash('sha1').update(stable(posting)).digest('hex');
+
+const BOARD_STATE_DDL = 'CREATE TABLE IF NOT EXISTS board_state (source TEXT NOT NULL, board TEXT NOT NULL, PRIMARY KEY (source, board)) WITHOUT ROWID';
+
 // One live pass per platform over all its boards. A board that fails to load is logged; the rest go on.
+// Each board that loaded is reconciled with the Vacancies already known for it: a changed posting is a new Revision
+// (a Card only if the edit moved it into the Segment), a missing one gets a closing date, a returned one loses it.
+// A board that did not load closes nothing; a board dropped from the list is not touched at all.
 // deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], parse(posting,{company}) } }, plus runPass deps.
 export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...deps }) {
   initDb(app, raw);
+  const stateIsNew = !app.prepare("SELECT 1 FROM sqlite_master WHERE name = 'board_state'").get();
+  app.exec(BOARD_STATE_DDL);
+  if (stateIsNew) app.exec('INSERT OR IGNORE INTO board_state SELECT DISTINCT source, board FROM live WHERE board IS NOT NULL');
+  const passAt = new Date().toISOString();
   const result = {};
   for (const [platform, drv] of Object.entries(drivers)) {
     const boards = rows.flatMap((r) => r.boards.filter((b) => b.platform === platform).map((b) => ({ ...b, company: r.company })));
     if (!boards.length) continue;
     const companyOf = new Map(boards.map((b) => [b.slug, b.company]));
-    const seen = new Set(app.prepare('SELECT DISTINCT board FROM live WHERE source = ? AND board IS NOT NULL').all(platform).map((r) => r.board));
+    // A board is silent until it has been through a pass; one dropped from the list and back again starts silent again.
+    const active = new Set(app.prepare('SELECT board FROM board_state WHERE source = ?').all(platform).map((r) => r.board));
     const postings = new Map();
+    const loaded = new Set();
     let failed = false;
+
+    const toJob = (posting, board) => {
+      const j = drv.parse(posting, { company: companyOf.get(board) ?? board });
+      j.company_slug = board;
+      return Object.assign(j, classify(j));
+    };
+    const reconcile = (slug, listed) => {
+      const present = new Set(listed.map((i) => i.id));
+      const known = new Map(app.prepare('SELECT * FROM jobs WHERE source = ? AND board = ?').all(platform, slug).map((j) => [String(j.id), j]));
+      for (const [id, old] of known) {
+        if (!present.has(id)) {
+          if (old.closed_at == null) app.prepare('UPDATE jobs SET closed_at = ? WHERE source = ? AND id = ?').run(passAt, platform, old.id);
+          continue;
+        }
+        if (old.closed_at != null) app.prepare('UPDATE jobs SET closed_at = NULL WHERE source = ? AND id = ?').run(platform, old.id);
+        const prev = raw.prepare('SELECT revision, html FROM raw WHERE source = ? AND id = ? AND status = 200 ORDER BY revision DESC LIMIT 1').get(platform, id);
+        const posting = postings.get(id);
+        if (!prev || hashOf(JSON.parse(gunzipSync(prev.html).toString('utf8'))) === hashOf(posting)) continue;
+        raw.prepare('INSERT INTO raw (source, id, revision, status, url, html, fetched_at) VALUES (?, ?, ?, 200, ?, ?, ?)')
+          .run(platform, id, prev.revision + 1, old.url, gzipSync(JSON.stringify(posting)), passAt);
+        const j = toJob(posting, slug);
+        j.id = old.id; j.source = platform; j.fetched_at = passAt; j.board = slug; j.closed_at = null; j.in_export = +wanted(j);
+        app.prepare(JOBS_INSERT).run(...jobValues(j));
+        if (j.in_export && !old.in_export) app.prepare("UPDATE live SET state = 'fetched', silent = 0 WHERE source = ? AND id = ?").run(platform, id);
+      }
+    };
+
     result[platform] = await runPass({
       ...deps, source: platform, app, raw, log,
       feed: async () => {
         const items = [];
         for (const { slug } of boards) {
           try {
-            for (const { id, url, posting } of await drv.list(slug)) {
-              postings.set(id, posting);
-              items.push({ id, url, board: slug });
-            }
+            const listed = (await drv.list(slug)).map((i) => ({ ...i, id: String(i.id) }));
+            for (const { id, posting } of listed) postings.set(id, posting);
+            reconcile(slug, listed);
+            loaded.add(slug);
+            for (const { id, url } of listed) items.push({ id, url, board: slug });
           } catch (e) {
             failed = true;
             log(`${platform}:${slug} board failed: ${e.message}`);
@@ -56,19 +105,20 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
         }
         return items;
       },
-      silent: (item) => !seen.has(item.board),
-      wanted: inBoardSegment,
+      silent: (item) => !active.has(item.board),
+      wanted,
       // Not listed: gone from the board (404), unless a board failed to load, then it is only unknown (parked).
       fetchPage: async (id, url) => {
         if (postings.has(String(id))) return { status: 200, url, html: JSON.stringify(postings.get(String(id))) };
         return { status: failed ? 503 : 404, url };
       },
-      parse: ({ html, board }) => {
-        const j = drv.parse(JSON.parse(html), { company: companyOf.get(board) ?? board });
-        j.company_slug = board;
-        return Object.assign(j, classify(j));
-      },
+      parse: ({ html, board }) => toJob(JSON.parse(html), board),
     });
+    for (const slug of loaded) app.prepare('INSERT OR IGNORE INTO board_state VALUES (?, ?)').run(platform, slug);
+  }
+  const onList = new Set(rows.flatMap((r) => r.boards.map((b) => `${b.platform}:${b.slug}`)));
+  for (const { source, board } of app.prepare('SELECT * FROM board_state').all()) {
+    if (!onList.has(`${source}:${board}`)) app.prepare('DELETE FROM board_state WHERE source = ? AND board = ?').run(source, board);
   }
   return result;
 }

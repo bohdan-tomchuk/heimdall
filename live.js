@@ -147,7 +147,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
         move(r.status === 200 ? 'fetched' : 'done');
       }
       if (state === 'fetched') {
-        const p = raw.prepare('SELECT url, html, fetched_at FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
+        const p = raw.prepare('SELECT url, html, fetched_at FROM raw WHERE source = ? AND id = ? AND status = 200 ORDER BY revision DESC LIMIT 1').get(source, id);
         const j = parse({ id, url: p.url, html: gunzipSync(p.html).toString('utf8'), fetchedAt: p.fetched_at, board: row.board });
         j.id = id; j.source = source; j.fetched_at = p.fetched_at; j.board = row.board; j.in_export = +wanted(j);
         app.prepare(JOBS_INSERT).run(...jobValues(j));

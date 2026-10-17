@@ -3,6 +3,7 @@ import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { parseBoards, runBoards } from '../boards.js';
+import { accessibleFromUkraine } from '../classifier.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 
 test('board list: comments, several boards per line', () => {
@@ -100,4 +101,99 @@ test('unknown grade posting of a board is in the Segment; junior and lead are no
   await t.run(rows('a'));
   A.equal(t.sent.length, 1);
   A.match(t.sent[0], /Developer/);
+});
+
+test('accessibleFromUkraine: locations', () => {
+  const ok = (location) => accessibleFromUkraine({ location });
+  A.equal(ok('Kyiv'), true);
+  A.equal(ok('Remote (Ukraine)'), true);
+  A.equal(ok('Remote (Europe)'), true);
+  A.equal(ok('EMEA'), true);
+  A.equal(ok('Worldwide'), true);
+  A.equal(ok('Remote (CET±2)'), true);
+  A.equal(ok('Poland; Ukraine'), true);
+  A.equal(ok('Remote'), true);
+  A.equal(ok(''), true);
+  A.equal(ok(null), true);
+  A.equal(ok('Remote (US)'), false);
+  A.equal(ok('Remote - Canada'), false);
+  A.equal(ok('LATAM'), false);
+  A.equal(ok('Barcelona, on-site'), false);
+  A.equal(ok('Berlin (Hybrid)'), false);
+});
+
+test('boards pass: on-site Segment posting is stored without a Card, remote Europe gets one', async () => {
+  const t = setup({ a: [post(1)] });
+  await t.run(rows('a'));
+  const at = (id, location) => ({ ...post(id), location: { name: location } });
+  t.d.boards.a = [post(1), at(2, 'Barcelona, on-site'), at(3, 'Remote (Europe)')];
+  await t.run(rows('a'));
+  A.equal(t.sent.length, 1);
+  A.match(t.sent[0], /Senior 3/);
+  A.equal(t.app.prepare('SELECT count(*) n FROM jobs WHERE id = 2').get().n, 1);
+});
+
+const closedAt = (t, id) => t.app.prepare('SELECT closed_at c FROM jobs WHERE id = ?').get(id).c;
+
+test('lifecycle: a vanished posting is closed, a returned one is reopened, nothing is deleted', async () => {
+  const t = setup({ a: [post(1), post(2)] });
+  await t.run(rows('a'));
+  t.d.boards.a = [post(1)];
+  await t.run(rows('a'));
+  A.equal(closedAt(t, 1), null);
+  A.ok(closedAt(t, 2));
+  t.d.boards.a = [post(1), post(2)];
+  await t.run(rows('a'));
+  A.equal(closedAt(t, 2), null);
+  A.equal(t.app.prepare('SELECT count(*) n FROM jobs').get().n, 2);
+  A.equal(t.sent.length, 0);
+});
+
+test('lifecycle: a failed board closes nothing', async () => {
+  const t = setup({ a: [post(1), post(2)] });
+  await t.run(rows('a'));
+  t.d.fail.add('a');
+  await t.run(rows('a'));
+  A.equal(closedAt(t, 1), null);
+  A.equal(closedAt(t, 2), null);
+});
+
+test('lifecycle: changed content is a new Revision without a Card', async () => {
+  const t = setup({ a: [post(1), post(2)] });
+  await t.run(rows('a'));
+  t.d.boards.a = [post(1), { ...post(2), content: '&lt;p&gt;Node.js and React. 5 years of experience. New perks&lt;/p&gt;' }];
+  await t.run(rows('a')); await t.run(rows('a'));
+  A.deepEqual(t.raw.prepare('SELECT revision FROM raw WHERE id = 2 ORDER BY revision').all().map((r) => r.revision), [1, 2]);
+  A.equal(t.raw.prepare('SELECT count(*) n FROM raw WHERE id = 1').get().n, 1);
+  A.match(t.app.prepare('SELECT description d FROM jobs WHERE id = 2').get().d, /New perks/);
+  A.equal(t.sent.length, 0);
+});
+
+test('lifecycle: an edit that brings a posting into the Segment gives a Card once', async () => {
+  const t = setup({ a: [post(1), post(2, 'Fullstack Node React Junior')] });
+  await t.run(rows('a'));
+  A.equal(t.app.prepare('SELECT in_export e FROM jobs WHERE id = 2').get().e, 0);
+  t.d.boards.a = [post(1), post(2, 'Fullstack Node React Senior')];
+  await t.run(rows('a')); await t.run(rows('a'));
+  A.equal(t.sent.length, 1);
+  A.match(t.sent[0], /Senior/);
+  A.equal(t.app.prepare('SELECT in_export e FROM jobs WHERE id = 2').get().e, 1);
+});
+
+test('lifecycle: a board dropped from the list is frozen; when it returns its first pass is silent', async () => {
+  const t = setup({ a: [post(1)], b: [post(10), post(11)] });
+  await t.run(rows('a', 'b'));
+  t.d.boards.b = [post(10)];
+  await t.run(rows('a'));
+  A.equal(closedAt(t, 11), null);
+  A.equal(closedAt(t, 10), null);
+  t.d.boards.b = [post(10), post(12), post(13)];
+  await t.run(rows('a', 'b'));
+  A.equal(t.sent.length, 0);
+  A.ok(closedAt(t, 11));
+  A.equal(t.app.prepare('SELECT count(*) n FROM jobs WHERE id = 10').get().n, 1);
+  t.d.boards.b = [post(10), post(12), post(13), post(14)];
+  await t.run(rows('a', 'b'));
+  A.equal(t.sent.length, 1);
+  A.match(t.sent[0], /Senior 14/);
 });
