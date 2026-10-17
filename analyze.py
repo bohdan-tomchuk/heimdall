@@ -13,7 +13,7 @@ from datetime import date
 from difflib import SequenceMatcher
 
 FILES = sys.argv[1:] or ["fullstack.djinni.jsonl"]
-rows = [json.loads(l) for f in FILES for l in open(f)]
+rows = [r for f in FILES for r in map(json.loads, open(f)) if not r.get("board")]  # company-board Vacancies never enter market reports
 NAMES = {"djinni": "Djinni", "dou": "DOU"}
 SOURCES = list(dict.fromkeys(r["source"] for r in rows))
 SRC = " + ".join(NAMES.get(s, s) for s in SOURCES)

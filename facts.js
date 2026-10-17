@@ -35,7 +35,7 @@ function salaryPercentile(j, db, today) {
 }
 
 // A board Vacancy's Twin among all Djinni/DOU Vacancies in the date window, whether or not they ever had a Card.
-function onSites(j, db) {
+export function onSites(j, db) {
   const t = Date.parse(j.date);
   const lo = isoDay(t - XWIN * DAY), hi = isoDay(t + XWIN * DAY);
   const twin = findTwin(j, db.prepare("SELECT * FROM jobs WHERE source IN ('djinni', 'dou') AND date >= ? AND date <= ?").all(lo, hi));

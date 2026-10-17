@@ -7,6 +7,7 @@
 | `fetch.js` | спільний цикл: пейсинг, бекоф, пише сирий HTML (gzip) у `<source>.db:raw`. Без залежностей | Proxmox |
 | `parse.js` | `raw.db` → `app.db:jobs` (ключ (source, id)) + `fullstack.<source>.csv` + `fullstack.<source>.jsonl`. Спільні `classifier.js` і експорт | Мак, хвилини; можна переганяти скільки завгодно |
 | `analyze.py` | `fullstack.<source>.jsonl` → `ANALYTICS.<source>.md`; кілька файлів → `ANALYTICS.combined.md` (злиття двійників між Джерелами) | Мак |
+| `report.js` | `app.db` → markdown-звіт по Дошках компаній (`node report.js > BOARDS.md`) | Сервер |
 | `drivers/djinni.js` | перебір ID від 617000; парсинг сторінки Djinni | |
 | `drivers/dou.js` | discovery URL (Wayback CDX + sitemap); fetch з fallback на Wayback; парсинг сторінки DOU | |
 | `live.js` | живий прохід: RSS Djinni → fetch → `raw.db`/`app.db` → Картка в Telegram (`TELEGRAM_BOT_TOKEN`, `OWNER_CHAT_ID`). Стан у `app.db:live` | Сервер |

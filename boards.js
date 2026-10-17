@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { runPass, initDb } from './live.js';
 import { classify, inBoardSegment, accessibleFromUkraine } from './classifier.js';
-import { JOBS_INSERT, jobValues } from './store.js';
+import { JOBS_INSERT, jobValues, ensureBoardState } from './store.js';
 
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
@@ -37,20 +37,19 @@ const stable = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' &&
   ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const hashOf = (posting) => createHash('sha1').update(stable(posting)).digest('hex');
 
-const BOARD_STATE_DDL = 'CREATE TABLE IF NOT EXISTS board_state (source TEXT NOT NULL, board TEXT NOT NULL, PRIMARY KEY (source, board)) WITHOUT ROWID';
-
 // One live pass per platform over all its boards. A board that fails to load is logged; the rest go on.
 // Each board that loaded is reconciled with the Vacancies already known for it: a changed posting is a new Revision
 // (a Card only if the edit moved it into the Segment), a missing one gets a closing date, a returned one loses it.
-// A board that did not load closes nothing; a board dropped from the list is not touched at all.
+// A board that did not load closes nothing; a board dropped from the list is not touched at all. When it returns, what vanished
+// meanwhile is closed at its last pass with an estimated closing date (closed_estimated), since the real day is unknown.
 // A driver whose list lacks the text has detail(slug, item) -> detail JSON; it is asked only for postings not known yet
 // (and for known ones whose list entry changed). The stored posting is then the list entry plus `detail`.
 // deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], detail?(slug,item), parse(posting,{company}) } }, plus runPass deps.
 export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...deps }) {
   initDb(app, raw);
   const stateIsNew = !app.prepare("SELECT 1 FROM sqlite_master WHERE name = 'board_state'").get();
-  app.exec(BOARD_STATE_DDL);
-  if (stateIsNew) app.exec('INSERT OR IGNORE INTO board_state SELECT DISTINCT source, board FROM live WHERE board IS NOT NULL');
+  ensureBoardState(app);
+  if (stateIsNew) app.exec('INSERT OR IGNORE INTO board_state (source, board) SELECT DISTINCT source, board FROM live WHERE board IS NOT NULL');
   const passAt = new Date().toISOString();
   const result = {};
   for (const [platform, drv] of Object.entries(drivers)) {
@@ -58,7 +57,8 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
     if (!boards.length) continue;
     const companyOf = new Map(boards.map((b) => [b.slug, b.company]));
     // A board is silent until it has been through a pass; one dropped from the list and back again starts silent again.
-    const active = new Set(app.prepare('SELECT board FROM board_state WHERE source = ?').all(platform).map((r) => r.board));
+    const state = new Map(app.prepare('SELECT * FROM board_state WHERE source = ?').all(platform).map((r) => [r.board, r]));
+    const active = new Set([...state.values()].filter((r) => r.on_list).map((r) => r.board));
     const postings = new Map();
     const boardOf = new Map();
     const loaded = new Set();
@@ -72,13 +72,17 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
     const withDetail = async (slug, item) => (drv.detail ? { ...item.posting, detail: await drv.detail(slug, item) } : item.posting);
     const reconcile = async (slug, listed) => {
       const present = new Set(listed.map((i) => i.id));
+      const frozen = state.get(slug)?.on_list === 0;
       const known = new Map(app.prepare('SELECT * FROM jobs WHERE source = ? AND board = ?').all(platform, slug).map((j) => [String(j.id), j]));
       for (const [id, old] of known) {
         if (!present.has(id)) {
-          if (old.closed_at == null) app.prepare('UPDATE jobs SET closed_at = ? WHERE source = ? AND id = ?').run(passAt, platform, old.id);
+          if (old.closed_at == null) {
+            app.prepare('UPDATE jobs SET closed_at = ?, closed_estimated = ? WHERE source = ? AND id = ?')
+              .run(frozen ? state.get(slug).last_pass ?? old.fetched_at : passAt, frozen ? 1 : null, platform, old.id);
+          }
           continue;
         }
-        if (old.closed_at != null) app.prepare('UPDATE jobs SET closed_at = NULL WHERE source = ? AND id = ?').run(platform, old.id);
+        if (old.closed_at != null) app.prepare('UPDATE jobs SET closed_at = NULL, closed_estimated = NULL WHERE source = ? AND id = ?').run(platform, old.id);
         const prev = raw.prepare('SELECT revision, html FROM raw WHERE source = ? AND id = ? AND status = 200 ORDER BY revision DESC LIMIT 1').get(platform, id);
         if (!prev) continue;
         const { detail: _, ...prevListed } = JSON.parse(gunzipSync(prev.html).toString('utf8'));
@@ -136,11 +140,14 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
       },
       parse: ({ html, board }) => toJob(JSON.parse(html), board),
     });
-    for (const slug of loaded) app.prepare('INSERT OR IGNORE INTO board_state VALUES (?, ?)').run(platform, slug);
+    for (const slug of loaded) {
+      app.prepare(`INSERT INTO board_state (source, board, first_pass, last_pass) VALUES (?, ?, ?, ?)
+        ON CONFLICT DO UPDATE SET last_pass = excluded.last_pass, on_list = 1`).run(platform, slug, passAt, passAt);
+    }
   }
   const onList = new Set(rows.flatMap((r) => r.boards.map((b) => `${b.platform}:${b.slug}`)));
   for (const { source, board } of app.prepare('SELECT * FROM board_state').all()) {
-    if (!onList.has(`${source}:${board}`)) app.prepare('DELETE FROM board_state WHERE source = ? AND board = ?').run(source, board);
+    if (!onList.has(`${source}:${board}`)) app.prepare('UPDATE board_state SET on_list = 0 WHERE source = ? AND board = ?').run(source, board);
   }
   return result;
 }

@@ -146,6 +146,7 @@ test('lifecycle: a vanished posting is closed, a returned one is reopened, nothi
   await t.run(rows('a'));
   A.equal(closedAt(t, 1), null);
   A.ok(closedAt(t, 2));
+  A.equal(t.app.prepare('SELECT closed_estimated e FROM jobs WHERE id = 2').get().e, null);
   t.d.boards.a = [post(1), post(2)];
   await t.run(rows('a'));
   A.equal(closedAt(t, 2), null);
@@ -188,6 +189,7 @@ test('lifecycle: a board dropped from the list is frozen; when it returns its fi
   const t = setup({ a: [post(1)], b: [post(10), post(11)] });
   await t.run(rows('a', 'b'));
   t.d.boards.b = [post(10)];
+  const lastPassOfB = t.app.prepare("SELECT last_pass p FROM board_state WHERE board = 'b'").get().p;
   await t.run(rows('a'));
   A.equal(closedAt(t, 11), null);
   A.equal(closedAt(t, 10), null);
@@ -196,6 +198,9 @@ test('lifecycle: a board dropped from the list is frozen; when it returns its fi
   A.equal(t.sent.length, 0);
   A.ok(closedAt(t, 11));
   A.equal(t.app.prepare('SELECT count(*) n FROM jobs WHERE id = 10').get().n, 1);
+  // vanished while frozen: closed at the board's last pass before the drop, marked estimated
+  A.equal(closedAt(t, 11), lastPassOfB);
+  A.equal(t.app.prepare('SELECT closed_estimated e FROM jobs WHERE id = 11').get().e, 1);
   t.d.boards.b = [post(10), post(12), post(13), post(14)];
   await t.run(rows('a', 'b'));
   A.equal(t.sent.length, 1);

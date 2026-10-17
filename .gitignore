@@ -15,3 +15,4 @@ cv/
 profile.json
 lists/*.txt
 !lists/*.example.txt
+BOARDS.*
