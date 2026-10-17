@@ -1,0 +1,40 @@
+{
+ "additional": "",
+ "additionalPlain": "",
+ "categories": {
+  "commitment": "Consultant",
+  "department": "Centers of Excellence (Department)",
+  "location": "Remote (Ukraine)",
+  "team": "QAO",
+  "allLocations": [
+   "Remote (Ukraine)"
+  ]
+ },
+ "createdAt": 1791477602111,
+ "descriptionPlain": "ELEKS Quality Assurance Office is looking for a Senior Data Quality Engineer in Ukraine, Poland or Croatia.\n \nABOUT PROJECT\nOur customer is a renewable energy company engaged in renewable power generation, the production of sustainable biomass, and the sale of renewable electricity to businesses. British zero-carbon power generation company which basically owns a few power plants and supports businesses aimed at distributing the electricity to the market.\n",
+ "description": "<div>\n<div>ELEKS&nbsp;<a rel=\"noopener noreferrer\" href=\"https://careers.eleks.com/about/quality-assurance-office/\">Quality Assurance Office</a>&nbsp;is looking for a Senior Data Quality Engineer in Ukraine, Poland or Croatia.</div>\n<div>&nbsp;</div>\n<div><strong>ABOUT PROJECT</strong></div>\n<div>Our customer is a renewable energy company engaged in renewable power generation, the production of sustainable biomass, and the sale of renewable electricity to businesses. British zero-carbon power generation company which basically owns a few power plants and supports businesses aimed at distributing the electricity to the market.</div>\n</div>",
+ "id": "a61c9749-a867-4086-9632-40549a460677",
+ "lists": [
+  {
+   "text": "REQUIREMENTS",
+   "content": "<div>\n<div>• Strong SQL skills</div>\n<div>• Data validation techniques (row counts, checksums, before/after comparisons)</div>\n<div>• Good understanding of ETL processes and data pipelines</div>\n<div>• Experience with at least one RDBMS (PostgreSQL, MS SQL Server, Oracle, MySQL)</div>\n<div>• Regression testing approach for DB-dependent applications</div>\n<div>• Experience with test management tools (TestRail, Zephyr, Azure Test Plans)</div>\n<div>• Bug tracking (Azure DevOps)</div>\n<div>• Familiarity with version control (Git)</div>\n<div>• Understanding of CI/CD pipelines and how DB changes get deployed (e.g., Azure DevOps)</div>\n<div>• Strong API testing skills</div>\n<div>• Upper-Intermediate level of English</div>\n</div>"
+  },
+  {
+   "text": "RESPONSIBILITIES",
+   "content": "<div>\n\n<li>Implement and execute tests at all planned levels, log and evaluate results and document deviations from the expected results</li>\n<li>Use tests administration, monitoring, and management tools</li>\n<li>Participate in test environment setup</li>\n<li>Prepare and acquire test data</li>\n<li>Contribute to test documentation creation/validation/update process (test cases, test plan, etc.)</li>\n<li>Review, analyse and assess project requirements and specifications to convert them into quality control process artefacts</li>\n<li>Review test artefacts developed by others</li>\n<li>Communicate with other Team Members</li>\n<li>Report Test Progress to Stakeholders</li>\n\n</div>"
+  },
+  {
+   "text": "WHAT YOU WILL GET WITH ELEKS ",
+   "content": "<div>\n\n<li>Close cooperation with a customer&nbsp;</li>\n<li>Challenging tasks&nbsp;</li>\n<li>Competence development&nbsp;</li>\n<li>Team of professionals&nbsp;</li>\n<li>Dynamic environment with a low level of bureaucracy</li>\n\n</div>"
+  }
+ ],
+ "text": "(energy domain) Data Quality Engineer, JR849, JR853",
+ "country": "UA",
+ "workplaceType": "remote",
+ "opening": "",
+ "openingPlain": "",
+ "descriptionBody": "<div>\n<div>ELEKS&nbsp;<a href=\"https://careers.eleks.com/about/quality-assurance-office/\" target=\"_blank\" rel=\"noopener noreferrer\">Quality Assurance Office</a>&nbsp;is looking for a Senior Data Quality Engineer in Ukraine, Poland or Croatia.</div>\n<div>&nbsp;</div>\n<div><strong>ABOUT PROJECT</strong></div>\n<div>Our customer is a renewable energy company engaged in renewable power generation, the production of sustainable biomass, and the sale of renewable electricity to businesses. British zero-carbon power generation company which basically owns a few power plants and supports businesses aimed at distributing the electricity to the market.</div>\n</div>",
+ "descriptionBodyPlain": "ELEKS Quality Assurance Office is looking for a Senior Data Quality Engineer in Ukraine, Poland or Croatia.\n \nABOUT PROJECT\nOur customer is a renewable energy company engaged in renewable power generation, the production of sustainable biomass, and the sale of renewable electricity to businesses. British zero-carbon power generation company which basically owns a few power plants and supports businesses aimed at distributing the electricity to the market.\n",
+ "hostedUrl": "https://jobs.lever.co/eleks/a61c9749-a867-4086-9632-40549a460677",
+ "applyUrl": "https://jobs.lever.co/eleks/a61c9749-a867-4086-9632-40549a460677/apply"
+}

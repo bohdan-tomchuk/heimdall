@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseBoards, runBoards } from '../boards.js';
 import { accessibleFromUkraine } from '../classifier.js';
 import * as greenhouse from '../drivers/greenhouse.js';
+import * as lever from '../drivers/lever.js';
 
 test('board list: comments, several boards per line', () => {
   const rows = parseBoards('# my boards\n\nN-iX | greenhouse:nix\nAcme Corp | greenhouse:acme greenhouse:acme-ua # two\n');
@@ -196,4 +197,51 @@ test('lifecycle: a board dropped from the list is frozen; when it returns its fi
   await t.run(rows('a', 'b'));
   A.equal(t.sent.length, 1);
   A.match(t.sent[0], /Senior 14/);
+});
+
+const leverPosting = () => JSON.parse(readFileSync(new URL('./fixtures/lever-posting.json', import.meta.url), 'utf8'));
+
+test('lever parse: real posting fixture', () => {
+  const posting = leverPosting();
+  const j = lever.parse(posting, { company: 'ELEKS' });
+  A.equal(j.id, posting.id);
+  A.equal(j.title, posting.text);
+  A.equal(j.company, 'ELEKS');
+  A.equal(j.location, 'Remote (Ukraine)');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.equal(j.date, new Date(posting.createdAt).toISOString().slice(0, 10));
+  A.equal(j.apply_form, 'external');
+  A.equal(j.apply_url, posting.applyUrl);
+  A.equal(j.url, posting.hostedUrl);
+  A.match(j.description, /^ELEKS Quality Assurance Office is looking/);
+  A.match(j.description, /REQUIREMENTS\n• Strong SQL skills/);
+  A.ok(!/[<>]|&nbsp;/.test(j.description));
+  A.ok(j.skills.includes('Strong SQL skills'));
+});
+
+test('lever list: falls back to the EU host on 404', async () => {
+  const asked = [];
+  const get = async (id, url) => { asked.push(url); return url.includes('api.eu.') ? { status: 200, html: JSON.stringify([leverPosting()]) } : { status: 404 }; };
+  const items = await lever.list('eleks', { get });
+  A.equal(items.length, 1);
+  A.equal(items[0].id, leverPosting().id);
+  A.deepEqual(asked, ['https://api.lever.co/v0/postings/eleks?mode=json', 'https://api.eu.lever.co/v0/postings/eleks?mode=json']);
+  await A.rejects(lever.list('x', { get: async () => ({ status: 500 }) }), /HTTP 500/);
+});
+
+test('boards list accepts lever; a lever pass stores board Vacancies and the Card names the Source', async () => {
+  A.deepEqual(parseBoards('Ajax Systems | lever:ajax'), [{ company: 'Ajax Systems', boards: [{ platform: 'lever', slug: 'ajax' }] }]);
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  let postings = [leverPosting()];
+  const run = () => runBoards({
+    rows: [{ company: 'ELEKS', boards: [{ platform: 'lever', slug: 'eleks' }] }], app, raw,
+    drivers: { lever: { ...lever, list: async () => postings.map((p) => ({ id: p.id, url: p.hostedUrl, posting: p })) } },
+    send: async (t) => { sent.push(t); return { message_id: 100 + sent.length }; }, edit: async () => {}, log: () => {},
+  });
+  await run();
+  const row = app.prepare("SELECT source, board, company FROM jobs").get();
+  A.deepEqual({ ...row }, { source: 'lever', board: 'eleks', company: 'ELEKS' });
+  A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 1);
+  A.equal(sent.length, 0);
 });
