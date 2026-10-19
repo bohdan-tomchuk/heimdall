@@ -9,7 +9,7 @@ import { JOBS_INSERT, jobValues, ensureBoardState } from './store.js';
 
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
-export const PLATFORMS = new Set(['greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'workday']);
+export const PLATFORMS = new Set(['greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'teamtailor', 'workday']);
 
 export function parseBoards(text) {
   const rows = [];

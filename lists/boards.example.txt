@@ -4,3 +4,6 @@ Ajax Systems | lever:ajax
 Brainstack | recruitee:brainstack
 Playtech | smartrecruiters:playtech
 SciPlay | workday:lnw.wd5/SciPlayExternalCareersSite
+Avenga | teamtailor:career.avenga.com
+3Shape | teamtailor:careers.3shape.com
+Itera | teamtailor:careers-ua.itera.com

@@ -8,6 +8,7 @@ import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
 import * as recruitee from '../drivers/recruitee.js';
 import * as smartrecruiters from '../drivers/smartrecruiters.js';
+import * as teamtailor from '../drivers/teamtailor.js';
 import * as workday from '../drivers/workday.js';
 
 test('board list: comments, several boards per line', () => {
@@ -432,4 +433,39 @@ test('workday pass: details only for new Vacancies, saved with description', asy
   A.equal(asked.length, 3);
   A.equal(app.prepare("SELECT count(*) n FROM jobs WHERE source = 'workday' AND length(description) > 200 AND id LIKE 'lnw.wd5:R%'").get().n, 3);
   A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 3);
+});
+
+const teamtailorFeed = () => readFileSync(new URL('./fixtures/teamtailor-feed.rss', import.meta.url), 'utf8');
+
+test('teamtailor parse: real RSS feed fixture', () => {
+  const [posting] = teamtailor.parseFeed(teamtailorFeed());
+  const j = teamtailor.parse(posting, { company: 'Itera' });
+  A.equal(j.id, '44df18a4-e06d-48af-b115-daac6584df06');
+  A.equal(j.title, 'Senior Test Automation Engineer');
+  A.equal(j.company, 'Itera');
+  A.equal(j.url, 'https://careers-ua.itera.com/jobs/8341390-senior-test-automation-engineer');
+  A.equal(j.apply_url, j.url);
+  A.equal(j.location, "Kyiv, Ukraine; L'viv, Ukraine");
+  A.equal(j.date, '2026-09-08');
+  A.match(j.description, /^Founded in 1998, Itera/);
+  A.ok(!/<\/?[a-z]|&nbsp;|&amp;|&lt;/i.test(j.description));
+  A.equal(j.work_format, null);
+  A.equal(teamtailor.parse({ ...posting, remoteStatus: 'fully' }, { company: 'I' }).work_format, 'Тільки віддалено');
+});
+
+test('teamtailor list pages by offset until nothing new; a teamtailor pass stores board Vacancies', async () => {
+  const asked = [];
+  const get = async (id, url) => { asked.push(url); return { status: 200, html: teamtailorFeed() }; };
+  const items = await teamtailor.list('careers-ua.itera.com', { get });
+  A.deepEqual(asked, ['https://careers-ua.itera.com/jobs.rss', 'https://careers-ua.itera.com/jobs.rss?offset=2']);
+  A.equal(items.length, 2);
+  A.deepEqual(parseBoards('Itera | teamtailor:careers-ua.itera.com'), [{ company: 'Itera', boards: [{ platform: 'teamtailor', slug: 'careers-ua.itera.com' }] }]);
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  await runBoards({
+    rows: [{ company: 'Itera', boards: [{ platform: 'teamtailor', slug: 'careers-ua.itera.com' }] }], app, raw,
+    drivers: { teamtailor: { ...teamtailor, list: async () => items } },
+    send: async () => ({ message_id: 1 }), edit: async () => {}, log: () => {},
+  });
+  A.deepEqual(app.prepare('SELECT DISTINCT source, board, company FROM jobs').all().map((r) => ({ ...r })), [{ source: 'teamtailor', board: 'careers-ua.itera.com', company: 'Itera' }]);
+  A.equal(raw.prepare('SELECT count(*) n FROM raw').get().n, 2);
 });
