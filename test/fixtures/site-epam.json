@@ -1,0 +1,360 @@
+{
+ "_key": "blt109j5ubczyir6q1p_en",
+ "_partition": 0,
+ "_offset": 348123,
+ "_operation": "upsert",
+ "uid": "blt109j5ubczyir6q1p",
+ "unique_id": "epamgdo_blt109j5ubczyir6q1p_en-us",
+ "tenant": "epamgdo",
+ "name": "Senior Full-stack Engineer (Node.js + React)",
+ "posting_type": "Standard",
+ "city": [
+  {
+   "id": "4000741400002650565",
+   "name": "Lviv",
+   "country": {
+    "id": "4000741334650021875",
+    "name": "Ukraine",
+    "type": "Country"
+   },
+   "state": {
+    "id": "8150000000000343215",
+    "name": "Lvivska Oblast",
+    "locode": null
+   },
+   "type": null
+  }
+ ],
+ "country": [
+  {
+   "id": "4000741334650021875",
+   "name": "Ukraine",
+   "type": null
+  }
+ ],
+ "vacancy_type": "Remote",
+ "seniority": "Senior",
+ "is_hot": true,
+ "is_hidden": false,
+ "skills": [
+  "JavaScript (Fullstack)"
+ ],
+ "primary_skill": "JavaScript (Fullstack)",
+ "sd_pool_id": "527162185",
+ "request_id": "hYZs-Zr3PewzLd90X1Bp_",
+ "tags": [
+  "high",
+  "#utm",
+  "#copyof_bltsm72m7i9hbm15mt4",
+  "#no_touch"
+ ],
+ "description": "<p>We&#39;re seeking a <strong>Senior Full-stack Engineer</strong> with deep knowledge of Node.js and React to join the team. This person will architect scalable serverless systems, guide and support fellow engineers, and champion technical quality throughout the platform.</p>",
+ "category": {
+  "responsibilities": [
+   "Architect serverless solutions using AWS",
+   "Develop scalable microservices",
+   "Review code to uphold strong engineering standards",
+   "Build and fine-tune CI/CD pipelines",
+   "Enhance monitoring and observability tooling",
+   "Troubleshoot and resolve technical problems",
+   "Promote adoption of sound design principles and patterns",
+   "Guide team members to build skills and foster knowledge sharing"
+  ],
+  "requirements": [
+   "At least 5 years of hands-on experience with Node.js",
+   "Solid experience building applications with React",
+   "Strong knowledge of AWS services and tools",
+   "Familiarity with event-driven and microservices design patterns",
+   "Proficiency in TypeScript and serverless frameworks",
+   "Hands-on experience implementing CI/CD pipelines",
+   "Strong foundation in LLM/AI engineering, covering prompt design, RAG pipelines, agentic patterns, tool use, and LLM evaluation",
+   "Excellent analytical thinking and clear communication skills",
+   "Willingness to explore and adapt to new technologies",
+   "Proficient English skills, at a B2 level or above"
+  ],
+  "nice_to_have": null,
+  "technologies": null,
+  "about_the_project": null,
+  "about_the_customer": null
+ },
+ "seo": {
+  "url": "/ua/vacancy/senior-full-stack-engineer-node-js-react-blt109j5ubczyir6q1p_en",
+  "title": "Senior Full-stack Engineer (Node.js + React) | Remote Work With EPAM",
+  "description": "Senior Full-stack Engineer (Node.js + React) position. Join the EPAM team to build enterprise-level solutions for global brands."
+ },
+ "tests": {
+  "required": null
+ },
+ "locale": "en-us",
+ "created_at": "2026-10-07T13:55:31.613Z",
+ "updated_at": "2026-10-07T13:55:31.613Z",
+ "benefits": [
+  {
+   "title": "Ukraine",
+   "country": [
+    {
+     "id": "4000741334650021875",
+     "name": "Ukraine",
+     "type": null
+    }
+   ],
+   "content": "<p>With us you can:</p><ul><li>Work on a flexible schedule remotely or from any of our comfortable offices or coworking spaces in Ukraine</li><li>Receive the necessary equipment to perform your work tasks</li><li>Change projects and technology stacks within EPAM</li><li>Gain experience in various business domains (Insurance, E-commerce, Healthcare, Finance, Travelling, Media, Artificial Intelligence, and more)</li><li>Relocation opportunities may be available for eligible candidates, depending on the role and openings at other EPAM locations</li><li>Participate in volunteer, charity programs and communities (both technical and interest-based)</li></ul><p>We focus on your professional growth:</p><ul><li>You can plan your individual career path together with your manager</li><li>Receive regular feedback from colleagues</li><li>Improve your English for free with certified teachers (Speaking Clubs, client interview preparation courses, etc.)</li><li>Get the opportunity to undergo free training and certification in AWS, GCP, or Azure Clouds</li><li>Use the internal E-learn training program (18,200+ specialized training and mentoring programs)</li><li>Access corporate accounts on LinkedIn Learning, Get Abstract and other partner resources</li><li>Study at EPAM Solution Architecture School with the instructors who are practicing architects</li><li>Develop as a leader, join Delivery Management, Resource Management, Leadership Essentials school and more</li><li>Participate in internal communities (500+ meetups, technical discussions, brainstorming sessions, online events and conferences annually)</li></ul><p>What we offer:</p><ul><li>Vacation and sick leave (including a sick leave without a medical certificate)</li><li>A wide range of Voluntary Medical Insurance programs providing both medical treatment and various preventive options (including sports activities)</li><li>Medical insurance for family members at corporate rates</li><li>Company support during significant life events (childbirth or adoption, marriage, etc.)</li><li>Support for psychological comfort: discounts on services from mental health specialists or coaches, thematic training</li><li>E-kids program - a free programming language training program for EPAMers' children</li></ul>",
+   "state": null
+  }
+ ],
+ "environments": [
+  "careers"
+ ],
+ "application_type": "preselect-only",
+ "contact_email": [
+  "recruiter@example.com",
+  "recruiter@example.com",
+  "recruiter@example.com"
+ ],
+ "relocation": false,
+ "sd_requisition_id": null,
+ "disclaimers": [
+  {
+   "title": "[epamgdo] Ukraine (Remote)",
+   "country": [
+    {
+     "id": "4000741334650021875",
+     "name": "Ukraine"
+    }
+   ],
+   "position": "adt",
+   "content": "<p><strong>Kindly note that this role supports remote work, but only from within Ukraine.</strong></p>",
+   "city": [
+    {
+     "id": "4000741400002650565",
+     "name": "Lviv"
+    }
+   ],
+   "state": null,
+   "order": 9999,
+   "name": null
+  },
+  {
+   "title": "[epamgdo] Ukraine (benefits may differ)",
+   "country": [
+    {
+     "id": "4000741334650021875",
+     "name": "Ukraine"
+    }
+   ],
+   "position": "fb",
+   "content": "<p>Kindly be advised that the set of benefits, including learning, certification, and other opportunities, may vary depending on the role you apply for. Our recruiter will be able to share more details about the specific opportunity during your general interview.</p>",
+   "city": [
+    {
+     "id": "4000741400002650565",
+     "name": "Lviv"
+    }
+   ],
+   "state": null,
+   "order": 1,
+   "name": null
+  },
+  {
+   "title": "[epamgdo] Ukraine (About EPAM)",
+   "country": [
+    {
+     "id": "4000741334650021875",
+     "name": "Ukraine"
+    }
+   ],
+   "position": "fb",
+   "content": "<p>EPAM strives to provide its global team of over 62,350 professionals in more than 55 countries with opportunities for professional growth from day one of collaboration. Our colleagues are the source of EPAM's success, so we value cooperation, strive to always understand our clients' business and aim for the highest quality standards. No matter where you are, you will join a dedicated, diverse community that will help you realize your potential to the fullest.</p>",
+   "city": [
+    {
+     "id": "4000741400002650565",
+     "name": "Lviv"
+    }
+   ],
+   "state": null,
+   "order": 9999,
+   "name": "ABOUT EPAM "
+  }
+ ],
+ "referral_campaign": null,
+ "skill_spec": null,
+ "sd_position_id": null,
+ "relocation_destination": [],
+ "job_specialization": [
+  "Developer"
+ ],
+ "text": "We're seeking a Senior Full-stack Engineer with deep knowledge of Node.js and React to join the team. This person will architect scalable serverless systems, guide and support fellow engineers, and champion technical quality throughout the platform. Responsibilities Architect serverless solutions using AWS Develop scalable microservices Review code to uphold strong engineering standards Build and fine-tune CI/CD pipelines Enhance monitoring and observability tooling Troubleshoot and resolve technical problems Promote adoption of sound design principles and patterns Guide team members to build skills and foster knowledge sharing Requirements At least 5 years of hands-on experience with Node.js Solid experience building applications with React Strong knowledge of AWS services and tools Familiarity with event-driven and microservices design patterns Proficiency in TypeScript and serverless frameworks Hands-on experience implementing CI/CD pipelines Strong foundation in LLM/AI engineering, covering prompt design, RAG pipelines, agentic patterns, tool use, and LLM evaluation Excellent analytical thinking and clear communication skills Willingness to explore and adapt to new technologies Proficient English skills, at a B2 level or above",
+ "metadata": {
+  "seniority": [
+   {
+    "uid": "blta556f096649eeb3c",
+    "title": "Senior",
+    "tenants": [
+     "anywhere",
+     "careers-india",
+     "epamgdo"
+    ],
+    "level": "L3",
+    "epam_seniority_level": "A3",
+    "undelucram_level": "4",
+    "tooltip": "6+ years of experience; mapped to ASSOCIATE on LinkedIn and 6-8 years on Naukri (AW), and  3-7 years on Naukri (WI))"
+   }
+  ],
+  "vacancy_type": [
+   {
+    "title": "Remote",
+    "locale": "en-us"
+   }
+  ],
+  "job_specialization": [
+   {
+    "uid": "blt99716fe5430a0872",
+    "title": "Developer",
+    "locale": "en-us",
+    "job_function": {
+     "job_function_name": "Software Engineering",
+     "job_function_id": [
+      "1011",
+      "1012",
+      "1013",
+      "4000741400001402409",
+      "4000741400001402395"
+     ],
+     "linkedin_job_function": [
+      "it",
+      "eng",
+      "bd"
+     ]
+    }
+   }
+  ],
+  "country": [
+   {
+    "id": "4000741334650021875",
+    "title": "Ukraine"
+   }
+  ],
+  "skills": [
+   {
+    "skill_id": "7770000000002821156",
+    "title": "JavaScript (Fullstack)"
+   }
+  ],
+  "primary_skill": [
+   {
+    "skill_id": "7770000000002821156",
+    "title": "JavaScript (Fullstack)"
+   }
+  ],
+  "city": [
+   {
+    "id": "4000741400002650565",
+    "title": "Lviv"
+   }
+  ],
+  "skill_spec": []
+ },
+ "hiring_type": "vacancy",
+ "i18n": {
+  "en-us": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Ukraine"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Lvivska Oblast"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Lviv"
+   ]
+  },
+  "uk-ua": {
+   "vacancy_type": "Віддалений",
+   "country": [
+    "4000741334650021875#Україна"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Львівська область"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Львів"
+   ]
+  },
+  "de-de": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Ukraine"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Oblast Lwiw"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Lemberg"
+   ]
+  },
+  "fr-fr": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Ukraine"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Oblast de Lviv"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Lviv"
+   ]
+  },
+  "nl-nl": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Oekraïne"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Lvivska Oblast"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Lviv"
+   ]
+  },
+  "es-es": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Ucrania"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Lvivska Oblast"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Leópolis"
+   ]
+  },
+  "it-it": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Ucraina"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Lvivska Oblast"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Leopoli"
+   ]
+  },
+  "pt-pt": {
+   "vacancy_type": "Remote",
+   "country": [
+    "4000741334650021875#Ucrânia"
+   ],
+   "state": [
+    "4000741334650021875#8150000000000343215#Lvivska Oblast"
+   ],
+   "city": [
+    "4000741334650021875#8150000000000343215#4000741400002650565#Lviv"
+   ]
+  }
+ },
+ "permalink_key": "senior-full-stack-engineer-node-js-react_c94765a5",
+ "is_expired": false,
+ "site": "epam",
+ "url": "https://careers.epam.com/ua/vacancy/senior-full-stack-engineer-node-js-react-blt109j5ubczyir6q1p_en",
+ "detail": null
+}

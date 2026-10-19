@@ -1,0 +1,114 @@
+{
+ "id": 44071,
+ "fullUrl": "https://www.dataart.team/vacancies/njs00099",
+ "slug": "NJS00099",
+ "bubleText": null,
+ "title": "Fullstack (React + Node) Engineer ",
+ "text": "We are looking for a highly skilled Full‑Stack Engineer to join a growing team supporting a leading U.S. education technology company. In this role, you will design and build scalable, high‑performance backend and frontend solutions using modern JavaScript/TypeScript technologies",
+ "locationTags": [
+  {
+   "id": 14,
+   "parentId": 10,
+   "title": "Dnipro"
+  },
+  {
+   "id": 15,
+   "parentId": 10,
+   "title": "Kharkiv"
+  },
+  {
+   "id": 4734,
+   "parentId": 21,
+   "title": "Krakow"
+  },
+  {
+   "id": 11,
+   "parentId": 10,
+   "title": "Kyiv"
+  },
+  {
+   "id": 5759,
+   "parentId": 21,
+   "title": "Lodz"
+  },
+  {
+   "id": 23,
+   "parentId": 21,
+   "title": "Lublin"
+  },
+  {
+   "id": 12,
+   "parentId": 10,
+   "title": "Lviv"
+  },
+  {
+   "id": 13,
+   "parentId": 10,
+   "title": "Odesa"
+  },
+  {
+   "id": 5740,
+   "parentId": 21,
+   "title": "Remote.Poland"
+  },
+  {
+   "id": 5798,
+   "parentId": 21,
+   "title": "Warsaw"
+  },
+  {
+   "id": 22,
+   "parentId": 21,
+   "title": "Wroclaw"
+  }
+ ],
+ "countriesTags": [
+  {
+   "id": 21,
+   "parentId": null,
+   "title": "Poland"
+  },
+  {
+   "id": 10,
+   "parentId": null,
+   "title": "Ukraine"
+  }
+ ],
+ "skillsTags": [
+  {
+   "id": 304,
+   "parentId": 4625,
+   "title": "Node.js"
+  }
+ ],
+ "isHot": false,
+ "contentType": 0,
+ "maxQualificationLevel": 4,
+ "minQualificationLevel": 6,
+ "site": "dataart",
+ "url": "https://www.dataart.team/vacancies/njs00099",
+ "detail": {
+  "title": "Fullstack (React + Node) Engineer ",
+  "positionInfo": "We are looking for a highly skilled Full‑Stack Engineer to join a growing team supporting a leading U.S. education technology company. In this role, you will design and build scalable, high‑performance backend and frontend solutions using modern JavaScript/TypeScript technologies. You will work across a cloud‑native architecture, collaborating with cross‑functional teams to solve complex technical challenges, improve system reliability, and drive technical excellence. This position is ideal for an engineer who enjoys ownership, thrives in active development environments, and is eager to contribute to impactful educational products used by millions of students nationwide.",
+  "technologiesStack": "Languages & Frameworks: Node.js, JavaScript, Python APIs: RESTful APIs, GraphQL Data Stores: PostgreSQL, DynamoDB, Snowflake Cloud & Infrastructure: AWS (AppSync, Lambda), Serverless, Terraform, Datadog Testing: Jest, WebDriver IO, automated testing practices",
+  "responsibilities": [
+   "Design, implement, and maintain scalable, high-performance solutions using JavaScript / TypeScript  ",
+   "Lead technical decisions in Node.js backend development and modern frontend frameworks (e.g. React)  ",
+   "Identify and resolve performance, scalability, reliability, and security issues across complex systems  ",
+   "Participate in and drive code reviews, architectural discussions, and technical improvements Improve system observability, monitoring, logging, and error handling  ",
+   "Ensure high code quality through testing, documentation, and CI/CD practices"
+  ],
+  "requirements": [
+   "BS/MS in Computer Science or equivalent degree  ",
+   "5+ years of professional software development experience  ",
+   "5+ years of experience with NodeJS server-side development  ",
+   "2+ years' experience with a modern frontend framework (e.g. React)  ",
+   "Experience with Typescript  ",
+   "Experience with database technologies (ideally NoSql DBs and MongoDB) ",
+   "Experience (professional or personal) with using and integrating the latest AI coding technologies: e.g. LLMs, Model Context Protocol, Claude Code, Github Copilot  ",
+   "Strong problem-solving ability and experience working within complex systems and large code bases  ",
+   "Strong communication and collaboration skills, and ability to work in a self-driven way"
+  ],
+  "additionalRequirements": null
+ }
+}

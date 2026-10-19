@@ -234,7 +234,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { createFetcher, HEADERS } = await import('./net.js');
   const { sendMessage, editMessageText } = await import('./telegram.js');
-  const { runCli, DEFAULT_CMD } = await import('./llm.js');
+  const { runCli, DEFAULT_CMD, budgeted } = await import('./llm.js');
   const { readFileSync, existsSync } = await import('node:fs');
   const cvFile = process.env.CV_FILE ?? 'cv/cv.json';
   let cv;
@@ -266,10 +266,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (existsSync(boardsFile)) {
     const rows = loadBoards(boardsFile);
     const drivers = {};
+    const extractLlm = budgeted(common.llm, +(process.env.EXTRACT_PER_PASS || 20)); // vacancy pages read by the LLM, per pass
     for (const platform of new Set(rows.flatMap((r) => r.boards.map((b) => b.platform)))) {
       const drv = await import(`./drivers/${platform}.js`);
       const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
-      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }), detail: drv.detail && ((slug, item) => drv.detail(slug, item, { get: net.get })) };
+      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }), detail: drv.detail && ((slug, item) => drv.detail(slug, item, { get: net.get, llm: extractLlm })) };
     }
     try {
       log('boards pass:', await runBoards({ ...common, rows, drivers }));

@@ -7,3 +7,13 @@ SciPlay | workday:lnw.wd5/SciPlayExternalCareersSite
 Avenga | teamtailor:career.avenga.com
 3Shape | teamtailor:careers.3shape.com
 Itera | teamtailor:careers-ua.itera.com
+Andersen | site:andersen
+EPAM | site:epam
+DataArt | site:dataart
+Brightgrove | site:brightgrove
+Zfort Group | site:zfort
+Stepico Games | site:stepico.com/careers
+Pingle Studio | site:pinglestudio.com/career
+CHI Software | site:html:chisw.com/careers/vacancies/@/vacancies/
+Sombra | site:html:sombrainc.com/careers
+Redtag | site:html:www.redtag.pro/careers@/vacancies/

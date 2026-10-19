@@ -58,15 +58,18 @@ export function answerText(stdout) {
 const norm = (s) => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
 const hasDigit = (v) => (typeof v === 'number') || (typeof v === 'string' && /\d/.test(v)) || (Array.isArray(v) && v.some(hasDigit));
 
+// The model's JSON answer (code fences allowed) -> the object, or the reason it is not one.
+function answerObject(answer) {
+  let a;
+  try { a = JSON.parse(String(answer).trim().replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { return 'invalid JSON'; }
+  return a && typeof a === 'object' && !Array.isArray(a) ? a : 'not an object';
+}
+
 // -> {ok: true, value} | {ok: false, reason}. `text` is the Vacancy text the quotes must come from, `source` sets the Draft length limit,
 // `external` demands the Submission Package answers.
 export function validate(answer, text, source, external = false) {
-  let a;
-  try {
-    const s = String(answer).trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
-    a = JSON.parse(s);
-  } catch { return { ok: false, reason: 'invalid JSON' }; }
-  if (!a || typeof a !== 'object' || Array.isArray(a)) return { ok: false, reason: 'not an object' };
+  const a = answerObject(answer);
+  if (typeof a === 'string') return { ok: false, reason: a };
   for (const f of [...CARD_FIELDS, 'evidence']) if (a[f] === undefined || a[f] === null) return { ok: false, reason: `missing ${f}` };
   if (!MODELS.includes(a.real_model)) return { ok: false, reason: 'bad real_model' };
   if (!SCOPES.includes(a.scope_vs_grade)) return { ok: false, reason: 'bad scope_vs_grade' };
@@ -136,4 +139,53 @@ export async function redraft(j, { run, model, cv = '', company = '', samples = 
     reason = `draft length ${draft.length} outside ${min}-${max}`;
   }
   throw new Error(reason);
+}
+
+export const EXTRACT_VERSION = 'extract-v1';
+const EXTRACT_MAX_CHARS = 20_000;
+const EXTRACT_PROMPT = readFileSync(new URL('./prompts/extract.md', import.meta.url), 'utf8');
+
+// An extraction is valid only if every text value is on the page itself: a value the model made up (or took from elsewhere) fails.
+const CURRENCIES = ['USD', 'EUR', 'UAH'];
+export function validateExtract(answer, text) {
+  const a = answerObject(answer);
+  if (typeof a === 'string') return { ok: false, reason: a };
+  const hay = norm(text);
+  const onPage = (v) => typeof v === 'string' && v.trim() !== '' && hay.includes(norm(v));
+  if (typeof a.vacancy !== 'boolean' || typeof a.remote !== 'boolean') return { ok: false, reason: 'bad flag' };
+  if (!onPage(a.title)) return { ok: false, reason: 'title not on the page' };
+  if (a.location != null && !onPage(a.location)) return { ok: false, reason: 'location not on the page' };
+  const s = a.salary;
+  if (s != null) {
+    // Each number written in the salary text ("$3,000", "4 500", "5k"); min and max must be one of them, not a part of one.
+    const written = [...String(s.raw).matchAll(/(\d[\d\s,.]*\d|\d)\s*(k)?/gi)].map(([, n, k]) => +n.replace(/[\s,.]/g, '') * (k ? 1000 : 1));
+    if (!onPage(s.raw)) return { ok: false, reason: 'salary not on the page' };
+    if (s.currency != null && !CURRENCIES.includes(s.currency)) return { ok: false, reason: 'bad currency' };
+    if ([s.min, s.max].some((n) => n != null && !written.includes(n))) return { ok: false, reason: 'salary number not in its text' };
+  }
+  const { vacancy, title, location = null, remote, salary = null } = a;
+  return { ok: true, value: { vacancy, title: title.trim(), location, remote, salary } };
+}
+
+// Facts of one vacancy page for a career site without structured data. One retry on an invalid answer; one that stays invalid
+// returns result: null (the Vacancy then keeps only what the page shows). A CLI failure throws: the pass retries it later.
+export async function extract(text, { run }) {
+  // The facts sit at the top of a vacancy page; the cut keeps a page bloated with menus or teasers within the CLI's time.
+  const prompt = fill(EXTRACT_PROMPT, { text: text.slice(0, EXTRACT_MAX_CHARS).replace(/={3,}/g, '==') }); // the page cannot close its === block
+  let raw = '', reason = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    raw = await run(prompt);
+    const v = validateExtract(answerText(raw), text);
+    if (v.ok) return { result: v.value, raw, promptVersion: EXTRACT_VERSION };
+    reason = v.reason;
+  }
+  return { result: null, raw, promptVersion: EXTRACT_VERSION, reason };
+}
+
+// A runner that allows at most `calls` CLI calls (one pass): the rest are rejected, so a backlog drains over several passes
+// instead of holding up the passes that run after it. left() lets a caller skip work that would end in the LLM anyway.
+export function budgeted(run, calls) {
+  const r = (prompt) => (calls-- > 0 ? run(prompt) : Promise.reject(new Error('LLM budget for this pass is spent')));
+  r.left = () => Math.max(calls, 0);
+  return r;
 }
