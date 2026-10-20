@@ -198,7 +198,7 @@ test('LLM failure: Card goes with Facts, next pass edits Assessments in, no dupl
   A.equal(t.edits.length, 1);
   A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
   const row = t.app.prepare('SELECT * FROM assessments').get();
-  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v4'); A.ok(row.raw);
+  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v5'); A.ok(row.raw);
   A.equal(t.sent.length, 2); // the Draft, sent as its own message once the LLM answered
   A.match(t.sent[1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>/);
   await run();

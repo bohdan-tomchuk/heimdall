@@ -15,7 +15,7 @@ function setup() {
   app.exec([JOBS_DDL, CARD_DDL, ASSESS_DDL, COMPANY_DDL, REDRAFT_DDL, APPLICATION_DDL].join(';'));
   app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('djinni', 7, 'Vue dev', 'Vue and more', 'u')").run();
   app.prepare("INSERT INTO drafts VALUES ('djinni', 7, 500)").run();
-  app.prepare("INSERT INTO assessments VALUES ('djinni', 7, 'm', 'assess-v4', 'raw', ?, 't')").run(JSON.stringify({ draft: 'old draft' }));
+  app.prepare("INSERT INTO assessments VALUES ('djinni', 7, 'm', 'assess-v5', 'raw', ?, 't')").run(JSON.stringify({ draft: 'old draft' }));
   const t = { app, sent: [], prompts: [], answered: [], fail: false };
   t.deps = {
     app, owner: OWNER, model: 'test-model', cv: 'CV',
@@ -35,7 +35,7 @@ test('🔁 sends a new Draft as a separate message and stores it with model and 
   A.equal(t.sent.length, 1);
   A.match(t.sent[0], /Привіт/);
   const row = t.app.prepare('SELECT * FROM redrafts').get();
-  A.equal(row.message_id, 601); A.equal(row.model, 'test-model'); A.equal(row.prompt_version, 'redraft-v1'); A.equal(row.comment, null);
+  A.equal(row.message_id, 601); A.equal(row.model, 'test-model'); A.equal(row.prompt_version, 'redraft-v2'); A.equal(row.comment, null);
   A.equal(t.app.prepare('SELECT count(*) n FROM assessments').get().n, 1);
 });
 

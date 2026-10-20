@@ -25,10 +25,15 @@ export function classify(j) {
   const titleBack = hits(BACK_TS, j.title).length > 0 || /back[\s-]?end/i.test(j.title);
   const titleFront = hits(FRONT_TS, j.title).length > 0 || /front[\s-]?end/i.test(j.title);
 
+  // Node in the title makes it a JS job even without a category (company boards have none).
+  const nodeTitle = hits(BACK_TS, j.title).length > 0;
+
   let tier = null;
-  if (backAll.length && frontAll.length && (jsCat || fullTitle)) {
+  if (backAll.length && frontAll.length && (jsCat || fullTitle || nodeTitle)) {
     if (fullCat || fullTitle) tier = 'high';
     else if (backTs.length && frontTs.length && titleBack === titleFront) tier = 'medium';
+    // A Node job (not a frontend title) with any front framework, even only in the description, is fullstack.
+    else if (backTs.length && !titleFront) tier = 'medium';
     else tier = 'low';
     // "Fullstack (Laravel + React)" with Node only in the description is not a Node job.
     if (tier !== 'low' && !backTs.length && OTHER_BACK.test(ts)) tier = 'low';

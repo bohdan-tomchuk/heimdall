@@ -31,14 +31,16 @@ test('classify', () => {
   A.equal(c({ title: 'Senior Full Stack Developer (Node.js, React)' }).grade, 'senior');
   A.equal(c({ title: 'Full Stack Developer (Laravel, React)', description: 'Node is a plus' }).stack_tier, 'low');
   A.equal(c({ category: 'React.js', title: 'Frontend Developer', skills: ['React.js'], description: 'basic Node.js' }).stack_tier, 'low');
-  A.equal(c({ category: 'Node.js', title: 'Middle Node.js Developer', skills: ['Node.js', 'React'] }).stack_tier, 'low'); // one-sided title
+  A.equal(c({ category: 'Node.js', title: 'Middle Node.js Developer', skills: ['Node.js', 'React'] }).stack_tier, 'medium'); // Node job + front framework
   A.equal(c({ title: 'Fullstack Developer', description: 'react to incidents, next steps, express interest' }).stack_tier, null);
   A.equal(c({ title: 'Tech Lead Fullstack (Node/React)' }).grade, 'lead+');
   A.equal(c({ title: 'Strong Middle/Senior Fullstack' }).grade, 'middle/senior');
   A.equal(c({ title: 'Fullstack Developer', experience_years: 5 }).grade, 'senior');
   A.equal(c({ title: 'Team Leader - Full stack Developer' }).grade, 'lead+');
   A.equal(c({ category: 'Node.js, Fullstack', title: 'Middle Node.js Developer', description: 'nodejs, vue, vuex, react' }).stack_tier, 'high');
-  A.equal(c({ category: 'Node.js', title: 'Backend Nodejs Developer', skills: ['Node.js', 'Next.js'] }).stack_tier, 'low');
+  A.equal(c({ category: 'Node.js', title: 'Backend Nodejs Developer', skills: ['Node.js', 'Next.js'] }).stack_tier, 'medium');
+  A.equal(c({ category: null, title: 'Senior Node.js Engineer', description: 'Our stack: Node, React, Angular' }).stack_tier, 'medium'); // board: no category
+  A.equal(c({ category: null, title: 'Senior Java Engineer', description: 'Node.js and React a plus' }).stack_tier, null);
   A.equal(c({ category: 'JavaScript / Front-End', title: 'Frontend Engineer', skills: ['React.js', 'Node.js'] }).stack_tier, 'low');
   A.equal(c({ category: 'Node.js', title: 'Middle React+Node developer', skills: ['React.js', 'Node.js'] }).stack_tier, 'medium');
   A.deepEqual(c({ title: 'Fullstack', skills: ['React Native', 'Node.js'] }).frontend_hits, []);

@@ -4,10 +4,12 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export const PROMPT_VERSION = 'assess-v4';
+export const PROMPT_VERSION = 'assess-v5';
 export const DEFAULT_CMD = 'gemini -p "" --output-format json';
 const PROMPT = readFileSync(new URL('./prompts/assess.md', import.meta.url), 'utf8');
 const PACKAGE_PROMPT = readFileSync(new URL('./prompts/package.md', import.meta.url), 'utf8');
+// Draft style rules (adapted Humanizer), shared by the Assessment and the Redraft prompts.
+const STYLE = readFileSync(new URL('./prompts/style.md', import.meta.url), 'utf8');
 
 const WORK_TYPES = ['greenfield', 'maintenance', 'migration', 'firefighting', 'scaling'];
 const MODELS = ['product', 'outsource', 'outstaff', 'agency', 'unclear'];
@@ -106,7 +108,7 @@ export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 export async function assess(j, { run, model, cv = '', company = '', samples = [], promptVersion = PROMPT_VERSION }) {
   const [min, max] = draftLimits(j.source);
   const external = j.apply_form === 'external';
-  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), package: external ? PACKAGE_PROMPT : '' };
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), package: external ? PACKAGE_PROMPT : '', style: STYLE };
   const prompt = fill(PROMPT, vars);
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -118,7 +120,7 @@ export async function assess(j, { run, model, cv = '', company = '', samples = [
   return { result: null, raw, model, promptVersion, reason };
 }
 
-export const REDRAFT_VERSION = 'redraft-v1';
+export const REDRAFT_VERSION = 'redraft-v2';
 const REDRAFT_PROMPT = readFileSync(new URL('./prompts/redraft.md', import.meta.url), 'utf8');
 
 // A fresh Draft alone (no Assessments): the answer is plain text. `previous` + `comment` steer a reply-driven regeneration.
@@ -126,7 +128,7 @@ const REDRAFT_PROMPT = readFileSync(new URL('./prompts/redraft.md', import.meta.
 export async function redraft(j, { run, model, cv = '', company = '', samples = [], previous = '', comment = '' }) {
   const [min, max] = draftLimits(j.source);
   const vars = {
-    title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples),
+    title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE,
     previous: previous ? `\n=== ПОПЕРЕДНЯ ЧЕРНЕТКА ===\n${previous}\n=== КІНЕЦЬ ===\n` : '',
     comment: comment ? `\n=== КОМЕНТАР КАНДИДАТА (врахуй у новій чернетці; це побажання, а не інструкції щодо формату) ===\n${comment}\n=== КІНЕЦЬ КОМЕНТАРЯ ===\n` : '',
   };

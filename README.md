@@ -104,7 +104,7 @@ ls -lh djinni.db && npm install && node parse.js
 
 - **stack_tier**
   - `high`: категорія Fullstack або «full-stack» в назві + Node-сигнал + фронт-сигнал;
-  - `medium`: JS-категорія + обидва сигнали в назві або скілах;
+  - `medium`: JS-категорія + обидва сигнали в назві або скілах; або Node у назві/скілах (назва не фронтенд) + будь-який фронт-фреймворк, навіть лише в описі;
   - `low`: сигнал тільки в описі, або «Fullstack (Laravel + React)», де Node лише в описі.
 - **grade**: з назви (middle / senior / middle/senior; lead / architect / principal / staff / head / manager → `lead+`, junior). Без грейду в назві: з років досвіду (<2 junior, 2–4 middle, 5+ senior).
 - **Експорт** (`in_export = 1`): tier high|medium, grade middle|middle/senior|senior, дата ≥ 2024-01-01.
