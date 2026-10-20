@@ -7,7 +7,6 @@ import { join } from 'node:path';
 export const PROMPT_VERSION = 'assess-v5';
 export const DEFAULT_CMD = 'gemini -p "" --output-format json';
 const PROMPT = readFileSync(new URL('./prompts/assess.md', import.meta.url), 'utf8');
-const PACKAGE_PROMPT = readFileSync(new URL('./prompts/package.md', import.meta.url), 'utf8');
 // Draft style rules (adapted Humanizer), shared by the Assessment and the Redraft prompts.
 const STYLE = readFileSync(new URL('./prompts/style.md', import.meta.url), 'utf8');
 
@@ -67,9 +66,8 @@ function answerObject(answer) {
   return a && typeof a === 'object' && !Array.isArray(a) ? a : 'not an object';
 }
 
-// -> {ok: true, value} | {ok: false, reason}. `text` is the Vacancy text the quotes must come from, `source` sets the Draft length limit,
-// `external` demands the Submission Package answers.
-export function validate(answer, text, source, external = false) {
+// -> {ok: true, value} | {ok: false, reason}. `text` is the Vacancy text the quotes must come from, `source` sets the Draft length limit.
+export function validate(answer, text, source) {
   const a = answerObject(answer);
   if (typeof a === 'string') return { ok: false, reason: a };
   for (const f of [...CARD_FIELDS, 'evidence']) if (a[f] === undefined || a[f] === null) return { ok: false, reason: `missing ${f}` };
@@ -89,10 +87,7 @@ export function validate(answer, text, source, external = false) {
   const [min, max] = draftLimits(source);
   if (draft.length < min) return { ok: false, reason: `draft too short (${draft.length} < ${min})` };
   if (draft.length > max) return { ok: false, reason: `draft too long (${draft.length} > ${max})` };
-  if (!external) return { ok: true, value: { ...a, draft } };
-  const [intro, whyUs] = [a.answers?.intro, a.answers?.why_us].map((v) => (typeof v === 'string' ? v.trim() : ''));
-  if (!intro || !whyUs) return { ok: false, reason: 'missing answers' };
-  return { ok: true, value: { ...a, draft, answers: { intro, why_us: whyUs } } };
+  return { ok: true, value: { ...a, draft } };
 }
 
 const samplesBlock = (samples) => (samples.length
@@ -107,13 +102,12 @@ export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 // they are retried next pass); an answer that stays invalid returns result: null (the Card goes on without them for good).
 export async function assess(j, { run, model, cv = '', company = '', samples = [], promptVersion = PROMPT_VERSION }) {
   const [min, max] = draftLimits(j.source);
-  const external = j.apply_form === 'external';
-  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), package: external ? PACKAGE_PROMPT : '', style: STYLE };
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE };
   const prompt = fill(PROMPT, vars);
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     raw = await run(prompt);
-    const v = validate(answerText(raw), vacancyText(j), j.source, external);
+    const v = validate(answerText(raw), vacancyText(j), j.source);
     if (v.ok) return { result: v.value, raw, model, promptVersion };
     reason = v.reason;
   }

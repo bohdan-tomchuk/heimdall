@@ -66,14 +66,6 @@ test('prompt gets CV, limits and vacancy; placeholders inside the vacancy text s
   A.match(prompt, /MY CV/); A.match(prompt, /від 800 до 1200/); A.match(prompt, /see \{\{cv\}\}/);
 });
 
-test('external form demands Submission Package answers', () => {
-  const ext = (answers) => validate(JSON.stringify({ ...good(), draft: 'x'.repeat(600), answers }), TEXT, 'djinni', true);
-  A.ok(ext({ intro: 'a', why_us: 'b' }).ok);
-  A.equal(ext({ intro: 'a' }).reason, 'missing answers');
-  A.equal(ext(undefined).reason, 'missing answers');
-  A.ok(validate(JSON.stringify({ ...good(), draft: 'x'.repeat(600) }), TEXT, 'djinni').ok);
-});
-
 test('runCli runs in an empty throwaway directory without our secrets', async () => {
   process.env.TELEGRAM_BOT_TOKEN = 'secret';
   const out = await runCli(`node -e "console.log(process.cwd() + '|' + (process.env.TELEGRAM_BOT_TOKEN ?? 'none') + '|' + require('fs').readdirSync('.').length)"`, '');

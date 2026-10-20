@@ -1,4 +1,5 @@
-// Owner actions under a Card: ✅ creates an Application (stage «подано»), the forwarded final text becomes a style sample,
+// Owner actions under a Card: ✅ creates an Application (stage «подано») holding the latest Draft as its final text (the Owner most likely
+// sent it as is); a forwarded final text replaces it. Final texts are style samples.
 // 🙈 stores a dismissal with an optional reason.
 export const APPLICATION_DDL = `CREATE TABLE IF NOT EXISTS applications (
   source TEXT NOT NULL, id INTEGER NOT NULL, stage TEXT NOT NULL, final_text TEXT, created_at TEXT NOT NULL, PRIMARY KEY (source, id));
@@ -9,8 +10,8 @@ CREATE TABLE IF NOT EXISTS dismissals (
 export const REASONS = { stack: 'стек', salary: 'зарплата', agency: 'агенція', dup: 'дубль', company: 'компанія', other: 'інше' };
 
 // -> true when the Application was created now, false when it already existed.
-export function apply(app, { source, id }) {
-  return app.prepare("INSERT OR IGNORE INTO applications VALUES (?, ?, 'подано', NULL, ?)").run(source, id, new Date().toISOString()).changes > 0;
+export function apply(app, { source, id }, draft = null) {
+  return app.prepare("INSERT OR IGNORE INTO applications VALUES (?, ?, 'подано', ?, ?)").run(source, id, draft, new Date().toISOString()).changes > 0;
 }
 
 export const rememberFinalPrompt = (app, messageId, { source, id }) =>

@@ -3,7 +3,7 @@ import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { runPass } from '../live.js';
-import { renderCard } from '../card.js';
+import { renderCard, visibleLength } from '../card.js';
 import * as cheerio from 'cheerio';
 import * as djinni from '../drivers/djinni.js';
 import * as dou from '../drivers/dou.js';
@@ -74,7 +74,7 @@ test('parked page is retried; 404 is dropped; jobs already in jobs/raw are not r
 
 test('card text escapes HTML and shows salary', () => {
   const j = { title: 'A <b> & B', company: 'X', url: 'https://x/?a=1&b=2', salary_min: 3000, salary_max: 4500, salary_currency: '$' };
-  A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\n\nФорми немає — вакансія закрита\nhttps://x/?a=1&amp;b=2');
+  A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\n\nФорми немає — вакансія закрита\n<a href="https://x/?a=1&amp;b=2">Вакансія на Джерелі</a>');
 });
 
 test('djinni feed parse', () => {
@@ -96,7 +96,9 @@ test('card shows form type, external link', () => {
   const j = { title: 'T', company: 'X', salary_min: null, salary_max: null, url: 'u' };
   A.match(renderCard({ ...j, apply_form: 'djinni' }), /Форма: Djinni/);
   A.match(renderCard({ ...j, apply_form: 'dou_internal' }), /Форма: DOU/);
-  A.match(renderCard({ ...j, apply_form: 'external', apply_url: 'https://dou.ua/goto/vacancy/?a=1&b=2' }), /зовнішня[^]*goto\/vacancy\/\?a=1&amp;b=2/);
+  const ext = renderCard({ ...j, source: 'dou', apply_form: 'external', apply_url: 'https://dou.ua/goto/vacancy/?a=1&b=2' });
+  A.match(ext, /зовнішня[^]*<a href="u">Вакансія на DOU<\/a>\n<a href="https:\/\/dou\.ua\/goto\/vacancy\/\?a=1&amp;b=2">Зовнішня форма подачі<\/a>/);
+  A.doesNotMatch(renderCard({ ...j, apply_form: 'djinni' }), /форма подачі<\/a>/);
 });
 
 test('dou feed parse', () => {
@@ -173,7 +175,7 @@ test('Twin on another Source edits the existing Card: no new Card, once, and sur
   A.equal(t.edits[0][0], 101);
   A.match(t.edits[0][1], /Senior Fullstack/);
   A.match(t.edits[0][1], /Acme · Djinni/);
-  A.match(t.edits[0][1], /також на DOU: https:\/\/jobs\.dou\.ua\/companies\/x\/vacancies\/2\//);
+  A.match(t.edits[0][1], /також на DOU\n[^\n]*\n<a href="https:\/\/jobs\.dou\.ua\/companies\/x\/vacancies\/2\/">Вакансія на DOU<\/a>/);
 });
 
 const DESC = 'We are stabilizing and improving our MVP with Node.js.';
@@ -199,24 +201,27 @@ test('LLM failure: Card goes with Facts, next pass edits Assessments in, no dupl
   A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
   const row = t.app.prepare('SELECT * FROM assessments').get();
   A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v5'); A.ok(row.raw);
-  A.equal(t.sent.length, 2); // the Draft, sent as its own message once the LLM answered
-  A.match(t.sent[1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>/);
+  A.equal(t.sent.length, 1); // the Draft is edited into the Card, no message of its own
+  A.match(t.edits[0][1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>$/);
   await run();
   A.equal(t.edits.length, 1); // done, not repeated
-  A.equal(t.sent.length, 2);
+  A.equal(t.sent.length, 1);
 });
 
-test('Draft follows the Card in the same pass; a failed Draft send is retried without duplicating the Card', async () => {
+test('Draft goes inside the Card; a Card too long for Telegram drops the evidence quotes, never the Draft', async () => {
   const t = setup({ 1: SEGMENT, 2: { ...SEGMENT, description: DESC } });
   const run = () => runPass({ ...t.deps(), llm: async () => answer(), model: 'fake' });
   t.d.feed = [item(1)]; await run();
-  t.d.feed = [item(1), item(2)];
-  const deps = t.deps(); let n = 0;
-  const stats = await runPass({ ...deps, send: async (x) => { if (++n === 2) throw new Error('tg'); return deps.send(x); }, llm: async () => answer(), model: 'fake' });
-  A.equal(stats.failed, 1); A.equal(t.sent.length, 1);
-  await run(); await run();
-  A.equal(t.sent.length, 2);
-  A.match(t.sent[1], /<pre>/);
+  t.d.feed = [item(1), item(2)]; await run();
+  A.equal(t.sent.length, 1);
+  A.match(t.sent[0], /Оцінки \(LLM\)[\s\S]*<blockquote expandable>[\s\S]*<pre>d{600}<\/pre>$/);
+  const q = 'q'.repeat(200);
+  const a = { ...JSON.parse(answer()), exp_inflation: true, chaos_markers: true, draft: 'x'.repeat(1200),
+    evidence: { work_type: q, real_model: q, scope_vs_grade: q, exp_inflation: q, chaos_markers: q } };
+  const big = renderCard({ title: 'T'.repeat(150), source: 'djinni', url: 'u' }, null, Array(20).fill({ source: 'dou', url: 'u', apply_form: 'external', apply_url: 'v' }), a);
+  A.ok(renderCard({ title: 'T', source: 'djinni' }, null, [], a).includes('<blockquote'));
+  A.ok(!big.includes('<blockquote') && visibleLength(big) <= 4096);
+  A.match(big, /<pre>x{1200}<\/pre>$/);
 });
 
 test('invalid LLM answer is retried once, then the Card goes without Assessments for good', async () => {
@@ -275,7 +280,8 @@ test('unreachable company site or page never blocks the Card and Draft', async (
   t.d.feed = [item(1)]; await run(async () => COMPANY_HTML);
   t.d.feed = [item(1), item(2)];
   await run(async (u) => { if (u.includes('acme.example')) throw new Error('down'); return COMPANY_HTML; });
-  A.equal(t.sent.length, 2); // Card + Draft
+  A.equal(t.sent.length, 1); // the Card, Draft inside
+  A.match(t.sent[0], /<pre>d{600}<\/pre>/);
   A.match(t.app.prepare('SELECT info FROM companies').get().info, /Acme builds payment rails/);
 });
 
@@ -284,44 +290,8 @@ test('company page failure is not cached and the Card still goes', async () => {
   const run = () => runPass({ ...t.deps(), llm: async () => answer(), model: 'fake', fetchText: async () => { throw new Error('HTTP 503'); } });
   t.d.feed = [item(1)]; await run();
   t.d.feed = [item(1), item(2)]; await run();
-  A.equal(t.sent.length, 2);
+  A.equal(t.sent.length, 1);
   A.equal(t.app.prepare('SELECT count(*) n FROM companies').get().n, 0);
-});
-
-const PROFILE = {
-  salary: { middle: '$3500–4500', senior: '$5000–6500' }, notice_period: '2 weeks', english: 'B2',
-  location: 'Kyiv', status: 'b2b', format: 'remote', links: ['https://github.com/me'],
-};
-const EXTERNAL = { ...SEGMENT, description: DESC, apply_form: 'external', apply_url: 'https://ats.example/apply' };
-const answerExt = () => JSON.stringify({ ...JSON.parse(answer()), answers: { intro: 'Hi, I build Node.js.', why_us: 'Because MVP.' } });
-
-for (const [grade, want] of [['middle', '$3500–4500'], ['senior', '$5000–6500'], ['middle/senior', '$5000–6500']]) {
-  test(`Submission Package for ${grade} carries the Profile salary, only for external forms`, async () => {
-    const t = setup({ 1: SEGMENT, 2: { ...EXTERNAL, grade }, 3: { ...EXTERNAL, apply_form: 'djinni', grade } });
-    const run = () => runPass({ ...t.deps(), llm: async (p) => (p.includes('"answers"') ? answerExt() : answer()), model: 'fake', loadProfile: () => PROFILE });
-    t.d.feed = [item(1)]; await run();
-    t.d.feed = [item(1), item(2), item(3)]; await run(); await run();
-    const pkgs = t.sent.filter((s) => s.startsWith('<b>Пакет подачі'));
-    A.equal(pkgs.length, 1);
-    A.match(pkgs[0], new RegExp(`Очікувана зарплата</b>\\n<pre>${want.replace("$", "\\$")}</pre>`));
-    A.match(pkgs[0], /Intro<\/b>\n<pre>Hi, I build Node\.js\.<\/pre>/);
-    A.match(pkgs[0], /Notice period<\/b>\n<pre>2 weeks<\/pre>/);
-    A.match(pkgs[0], /d{600}/);
-  });
-}
-
-test('missing profile.json: error in the log, Card and Draft still go, Package follows once the Profile appears', async () => {
-  const t = setup({ 1: SEGMENT, 2: EXTERNAL });
-  const logs = []; let profile = false;
-  const run = () => runPass({ ...t.deps(), llm: async (p) => (p.includes('"answers"') ? answerExt() : answer()), model: 'fake', log: (m) => logs.push(m),
-    loadProfile: () => { if (!profile) throw new Error('profile not found at profile.json'); return PROFILE; } });
-  t.d.feed = [item(1)]; await run();
-  t.d.feed = [item(1), item(2)]; await run();
-  A.equal(t.sent.length, 2); // Card + Draft
-  A.ok(logs.some((l) => /Submission Package skipped: profile not found/.test(l)));
-  profile = true; await run();
-  A.equal(t.sent.length, 3);
-  A.match(t.sent[2], /^<b>Пакет подачі/);
 });
 
 test('strict experience above the Owner\'s years: no Card (Djinni cannot apply); not strict or no Profile: Card', async () => {

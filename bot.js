@@ -1,5 +1,5 @@
 // Long-lived bot (systemd service): long-polls getUpdates, only the owner is served, everyone else is ignored silently.
-// 🔁 under a Card -> a new Draft as a separate message; a text reply to a Draft -> a new Draft that honours the comment.
+// 🔁 under a Card -> a new Draft as a separate message; a text reply to a Card or a Draft -> a new Draft that honours the comment.
 // ✅ / 🙈 buttons: Application and dismissal. Assessments are never recalculated. Regenerated Drafts are stored with the model and the prompt version.
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -14,20 +14,33 @@ export const REDRAFT_DDL = `CREATE TABLE IF NOT EXISTS redrafts (
   source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL PRIMARY KEY,
   draft TEXT NOT NULL, comment TEXT, model TEXT, prompt_version TEXT NOT NULL, raw TEXT, created_at TEXT NOT NULL)`;
 
-// The Draft text a message carries, for the Vacancy it belongs to: an original Draft (drafts + assessments) or a regenerated one.
+// The Draft text a message carries, for the Vacancy it belongs to: a regenerated Draft, or the original one in a Card
+// (or in an old Draft message from before the Draft moved into the Card).
 function draftOf(app, messageId) {
   const re = app.prepare('SELECT source, id, draft FROM redrafts WHERE message_id = ?').get(messageId);
   if (re) return re;
-  const d = app.prepare(`SELECT d.source, d.id, a.result FROM drafts d JOIN assessments a ON a.source = d.source AND a.id = d.id
-    WHERE d.message_id = ?`).get(messageId);
-  return d && { source: d.source, id: d.id, draft: JSON.parse(d.result).draft };
+  const d = app.prepare(`SELECT m.source, m.id, a.result FROM (SELECT source, id, message_id FROM cards UNION ALL SELECT source, id, message_id FROM drafts) m
+    JOIN assessments a ON a.source = m.source AND a.id = m.id WHERE m.message_id = ? AND a.result IS NOT NULL`).get(messageId);
+  const draft = d && JSON.parse(d.result).draft;
+  return draft ? { source: d.source, id: d.id, draft } : null;
+}
+
+// The Draft the Owner most likely sent: the latest regenerated one, else the original.
+function latestDraft(app, { source, id }) {
+  const re = app.prepare('SELECT draft FROM redrafts WHERE source = ? AND id = ? ORDER BY created_at DESC LIMIT 1').get(source, id);
+  if (re) return re.draft;
+  const a = app.prepare('SELECT result FROM assessments WHERE source = ? AND id = ? AND result IS NOT NULL').get(source, id);
+  return (a && JSON.parse(a.result).draft) || null;
 }
 
 // ✅ -> an Application (once) and an offer to forward the final text; 🙈 -> a dismissal and an offer to pick a reason.
 async function cardAction(kind, key, reason, { app, send }) {
   if (kind === 'ap') {
-    if (!apply(app, key)) return;
-    const sent = await send('Заявку створено ✅ За бажанням відповідай на це повідомлення фінальним текстом, який відправив: він стане зразком стилю.');
+    const draft = latestDraft(app, key);
+    if (!apply(app, key, draft)) return;
+    const sent = await send(draft
+      ? 'Заявку створено ✅ Останню Чернетку збережено як фінальний текст. Якщо відправив інший, відповідай на це повідомлення ним.'
+      : 'Заявку створено ✅ За бажанням відповідай на це повідомлення фінальним текстом, який відправив: він стане зразком стилю.');
     rememberFinalPrompt(app, sent.message_id, key);
   } else if (kind === 'ni') {
     dismiss(app, key);

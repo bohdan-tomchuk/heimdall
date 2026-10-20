@@ -8,7 +8,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
-import { renderCard, renderDraft, renderPackage, cardMarkup } from './card.js';
+import { renderCard, cardMarkup } from './card.js';
 import { facts, loadList } from './facts.js';
 import { loadProfile, exceedsExperience } from './profile.js';
 import { findTwin } from './twin.js';
@@ -27,6 +27,7 @@ export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
   PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
 // A sent Card's Telegram message, and the Twins folded into it ("also on <Source>").
+// drafts/packages: Draft and Submission Package messages sent apart from the Card before the Draft moved into it; kept so replies to old Drafts still work.
 export const CARD_DDL = `CREATE TABLE IF NOT EXISTS cards (
   source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
   PRIMARY KEY (source, id)) WITHOUT ROWID;
@@ -62,7 +63,7 @@ export function initDb(app, raw) {
 // deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {agencies} Set for the Card mark; send(text) -> Promise<{message_id}>;
-//       loadProfile() -> Profile (optional): throws when profile.json is missing; the Submission Package is then skipped, Card and Draft go on;
+//       loadProfile() -> Profile (optional): throws when profile.json is missing; the experience filter is then skipped;
 //       fetchText(url) -> Promise<html> (optional): company page/site loader for the Draft context;
 //       llm(prompt) -> Promise<string> (optional): raw CLI output; a rejection means 'try again next pass'; cv: CV text for the prompt;
 //       silent(item) -> bool (optional): no Card for this discovered item; default: the first pass of the Source;
@@ -188,42 +189,6 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
         stats.failed++;
         log(`${source} ${j.id} Card edit failed: ${e.message}`);
       }
-    }
-  }
-  // Each Card gets its Draft as a separate message once the LLM has produced one; a failed send is retried next pass.
-  const undrafted = app.prepare(`SELECT c.source, c.id, a.result FROM cards c JOIN assessments a ON a.source = c.source AND a.id = c.id
-    WHERE c.source = ? AND c.message_id != 0 AND a.result IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.source = c.source AND d.id = c.id) ORDER BY c.id`).all(source);
-  for (const d of undrafted) {
-    const draft = JSON.parse(d.result).draft;
-    if (!draft) continue;
-    try {
-      const msg = await send(renderDraft(draft));
-      app.prepare('INSERT OR REPLACE INTO drafts VALUES (?, ?, ?)').run(d.source, d.id, msg?.message_id ?? 0);
-      stats.drafts = (stats.drafts ?? 0) + 1;
-    } catch (e) {
-      stats.failed++;
-      log(`${source} ${d.id} Draft send failed: ${e.message}`);
-    }
-  }
-  // External apply forms also get a Submission Package message after the Draft; without profile.json it waits (logged), nothing else is held back.
-  const unpackaged = loadProfile ? app.prepare(`SELECT j.*, a.result FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
-    JOIN assessments a ON a.source = c.source AND a.id = c.id
-    WHERE c.source = ? AND c.message_id != 0 AND j.apply_form = 'external' AND a.result IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM packages p WHERE p.source = c.source AND p.id = c.id) ORDER BY c.id`).all(source)
-    .map((j) => ({ j, result: JSON.parse(j.result) })).filter((p) => p.result.answers) : [];
-  let profile = null;
-  if (unpackaged.length) {
-    try { profile = loadProfile(); } catch (e) { log(`${source} Submission Package skipped: ${e.message}`); }
-  }
-  for (const { j, result } of profile ? unpackaged : []) {
-    try {
-      const msg = await send(renderPackage(j, result, profile));
-      app.prepare('INSERT OR REPLACE INTO packages VALUES (?, ?, ?)').run(source, j.id, msg?.message_id ?? 0);
-      stats.packages = (stats.packages ?? 0) + 1;
-    } catch (e) {
-      stats.failed++;
-      log(`${source} ${j.id} Package send failed: ${e.message}`);
     }
   }
   if (complete) app.prepare('INSERT OR REPLACE INTO live_pass VALUES (?, ?)').run(source, now());

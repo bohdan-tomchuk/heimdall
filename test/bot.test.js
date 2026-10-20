@@ -15,6 +15,7 @@ function setup() {
   app.exec([JOBS_DDL, CARD_DDL, ASSESS_DDL, COMPANY_DDL, REDRAFT_DDL, APPLICATION_DDL].join(';'));
   app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('djinni', 7, 'Vue dev', 'Vue and more', 'u')").run();
   app.prepare("INSERT INTO drafts VALUES ('djinni', 7, 500)").run();
+  app.prepare("INSERT INTO cards VALUES ('djinni', 7, 400)").run();
   app.prepare("INSERT INTO assessments VALUES ('djinni', 7, 'm', 'assess-v5', 'raw', ?, 't')").run(JSON.stringify({ draft: 'old draft' }));
   const t = { app, sent: [], prompts: [], answered: [], fail: false };
   t.deps = {
@@ -48,6 +49,13 @@ test('a reply to a Draft passes the comment and the previous Draft to the prompt
   A.equal(t.sent.length, 2);
   A.match(t.prompts[1], /ще коротше/);
   A.equal(t.app.prepare('SELECT comment FROM redrafts WHERE message_id = 602').get().comment, 'ще коротше');
+});
+
+test('a reply to the Card (which carries the Draft) regenerates it too', async () => {
+  const t = setup();
+  A.equal(await handleUpdate(reply('без назв компаній', 400), t.deps), true);
+  A.match(t.prompts[0], /без назв компаній/);
+  A.match(t.prompts[0], /old draft/);
 });
 
 test('updates not from the owner are ignored silently', async () => {
@@ -106,17 +114,25 @@ test('cardMarkup carries the 🔁 button with the Vacancy key', () => {
   A.equal(cardMarkup('dou', 3).reply_markup.inline_keyboard[0][0].callback_data, 'rd:dou:3');
 });
 
-test('✅ creates one Application, offers to forward the final text, which becomes a style sample', async () => {
+test('✅ creates one Application holding the latest Draft; a forwarded final text replaces it as the style sample', async () => {
   const t = setup();
   await handleUpdate(press(OWNER, OWNER, 'ap:djinni:7'), t.deps);
   await handleUpdate(press(OWNER, OWNER, 'ap:djinni:7'), t.deps);
   A.equal(t.app.prepare('SELECT count(*) n FROM applications').get().n, 1);
   A.equal(t.app.prepare('SELECT stage FROM applications').get().stage, 'подано');
   A.equal(t.sent.length, 1);
+  A.deepEqual(styleSamples(t.app), ['old draft']);
   await handleUpdate(reply('Моя фінальна версія', 601), t.deps);
   A.deepEqual(styleSamples(t.app), ['Моя фінальна версія']);
   await handleUpdate(press(), t.deps);
   A.match(t.prompts.at(-1), /Моя фінальна версія/);
+});
+
+test('✅ after a regeneration saves the regenerated Draft', async () => {
+  const t = setup();
+  await handleUpdate(press(), t.deps);
+  await handleUpdate(press(OWNER, OWNER, 'ap:djinni:7'), t.deps);
+  A.deepEqual(styleSamples(t.app), [DRAFT]);
 });
 
 test('🙈 stores a dismissal, with or without a reason', async () => {

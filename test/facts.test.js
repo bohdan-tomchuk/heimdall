@@ -3,7 +3,7 @@ import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { JOBS_DDL, JOBS_INSERT, jobValues } from '../store.js';
 import { facts, normCompany } from '../facts.js';
-import { renderCard } from '../card.js';
+import { renderCard, visibleLength } from '../card.js';
 
 const NOW = Date.parse('2026-06-30T00:00:00Z');
 const db = () => { const d = new DatabaseSync(':memory:'); d.exec(JOBS_DDL); return d; };
@@ -67,7 +67,7 @@ test('card shows all Facts, header, escapes HTML and stays under 4096', () => {
   A.match(html, /Відгуків: 7, переглядів: 120/);
   A.match(html, /Ролей Публікатора за рік: 1/);
   const long = renderCard({ ...get(d, 1), title: '&'.repeat(5000), company: '<'.repeat(5000), url: '>'.repeat(5000) }, facts(get(d, 1), d, { now: NOW }));
-  A.ok(long.length <= 4096);
+  A.ok(visibleLength(long) <= 4096);
 });
 
 const DESC = 'We build payment systems with Node.js, TypeScript, PostgreSQL and Kafka. You will design services, review code and own delivery end to end.';

@@ -1,6 +1,9 @@
-// Vacancy Card text for Telegram (HTML parse mode). Minimal: title, publisher, salary, apply form, link.
-import { salaryFor } from './profile.js';
+// Vacancy Card text for Telegram (HTML parse mode): title, publisher, Facts, Assessments, apply form, labelled links, Draft.
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// A link labelled with where it leads; the URL sits in href only, so it never eats the Card's visible length.
+const link = (url, label) => (url ? `<a href="${esc(url).replace(/"/g, '&quot;')}">${esc(label)}</a>` : null);
+// Telegram's 4096 limit counts the text after parsing: no tags, an entity is one character.
+export const visibleLength = (html) => html.replace(/<[^>]*>/g, '').replace(/&\w+;/g, '&').length;
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 
 // Free-text fields are capped so the whole Card stays under Telegram's 4096 limit without cutting inside an entity or tag.
@@ -19,7 +22,7 @@ export function formText(j) {
   switch (j.apply_form) {
     case 'djinni': return `Форма: Djinni — ${cv}`;
     case 'dou_internal': return `Форма: DOU — ${cv}`;
-    case 'external': return `Форма: зовнішня — ${cv}\n${cap(j.apply_url ?? '', 250)}`;
+    case 'external': return `Форма: зовнішня — ${cv}`;
     default: return 'Форми немає — вакансія закрита';
   }
 }
@@ -55,7 +58,7 @@ const MISSING = { tests: 'тести', ci: 'CI', code_review: 'code review', tea
 const FIELD_LABEL = { real_model: 'Модель', work_type: 'Тип роботи', scope_vs_grade: 'Scope', exp_inflation: 'Інфляція досвіду', chaos_markers: 'Ознаки хаосу' };
 
 // LLM interpretation, kept visually apart from Facts; quotes are expandable so the Card reads in 5 seconds.
-function assessmentLines(a) {
+function assessmentLines(a, withQuotes = true) {
   const yn = (b) => (b ? 'так' : 'ні');
   const lines = [
     `Модель: ${REAL_MODEL[a.real_model]}`,
@@ -68,47 +71,38 @@ function assessmentLines(a) {
   // A quote under a negative flag ("Інфляція досвіду: ні") reads as evidence for the opposite, so flags are quoted only when raised.
   const quotes = Object.entries(a.evidence).filter(([k]) => FIELD_LABEL[k] && !((k === 'exp_inflation' || k === 'chaos_markers') && !a[k]))
     .map(([k, q]) => `${esc(FIELD_LABEL[k])}: «${esc(cap(q, 200))}»`);
-  return quotes.length ? [...lines, `<blockquote expandable>${quotes.join('\n')}</blockquote>`] : lines;
+  return withQuotes && quotes.length ? [...lines, `<blockquote expandable>${quotes.join('\n')}</blockquote>`] : lines;
 }
 
+// Links of one Vacancy: its page on the Source and, for an external form, the form itself.
+const linkLines = (j) => [
+  link(j.url, `Вакансія на ${SOURCES[j.source] ?? j.source ?? 'Джерелі'}`),
+  j.apply_form === 'external' && link(j.apply_url, 'Зовнішня форма подачі'),
+].filter(Boolean);
+
+// The Draft sits at the end of the Card in a <pre> block, so one tap copies exactly the text to paste.
 export function renderCard(j, f, twins = [], assessments = null) {
   const head = [j.work_format, j.grade, english(j)].filter(Boolean).join(' · ');
   const marks = f ? [f.isAgency && '🏢 Агенція'].filter(Boolean) : [];
   const sourceName = SOURCES[j.source] ?? j.source;
-  const lines = [
+  const render = (quotes) => [
     `<b>${esc(cap(j.title, 150))}</b>`,
     esc([cap(j.company ?? 'Публікатор невідомий', 80), sourceName].filter(Boolean).join(' · ')),
     head && esc(head),
     ...marks,
     f ? `\n<b>Факти</b>\n${factLines(j, f).map(esc).join('\n')}` : esc(salaryText(j)),
-    assessments && `\n<b>Оцінки (LLM)</b>\n${assessmentLines(assessments).join('\n')}`,
+    assessments && `\n<b>Оцінки (LLM)</b>\n${assessmentLines(assessments, quotes).join('\n')}`,
     `\n${esc(formText(j))}`,
-    esc(cap(j.url ?? '', 250)),
-    ...twins.map((t) => `\n${esc(`також на ${SOURCES[t.source] ?? t.source}`)}: ${esc(cap(t.url ?? '', 250))}\n${esc(formText(t))}`),
-  ].filter(Boolean);
-  return lines.join('\n');
+    ...linkLines(j),
+    ...twins.flatMap((t) => [`\n${esc(`також на ${SOURCES[t.source] ?? t.source}`)}`, esc(formText(t)), ...linkLines(t)]),
+    assessments?.draft && `\n${renderDraft(assessments.draft)}`,
+  ].filter(Boolean).join('\n');
+  // Dropping the quotes is enough for a Draft up to 1200 chars.
+  const card = render(true);
+  return visibleLength(card) > 4096 ? render(false) : card;
 }
 
-// The Draft goes as its own message, so one tap on the <pre> block copies exactly the text to paste.
 export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<pre>${esc(draft)}</pre>`;
-
-// External apply forms: everything to paste into ATS fields in one message. Fixed fields come from the Profile verbatim.
-export function renderPackage(j, result, profile) {
-  const field = (label, value) => `<b>${esc(label)}</b>\n<pre>${esc(value)}</pre>`;
-  return [
-    `<b>Пакет подачі</b>\n${esc(cap(j.title, 150))}`,
-    field('Чернетка', result.draft),
-    field('Intro', result.answers.intro),
-    field('Чому ми', result.answers.why_us),
-    field('Очікувана зарплата', salaryFor(profile, j.grade)),
-    field('Notice period', profile.notice_period),
-    field('Англійська', profile.english),
-    field('Локація', profile.location),
-    profile.status && field('Статус', profile.status),
-    field('Формат', profile.format),
-    field('Посилання', profile.links.join('\n')),
-  ].filter(Boolean).join('\n\n');
-}
 
 // Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested); callback_data carries the Vacancy key.
 export const cardMarkup = (source, id) => ({ reply_markup: { inline_keyboard: [[
