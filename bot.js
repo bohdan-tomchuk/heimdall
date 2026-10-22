@@ -1,18 +1,17 @@
 // Long-lived bot (systemd service): long-polls getUpdates, only the owner is served, everyone else is ignored silently.
-// 🔁 under a Card -> a new Draft as a separate message; a text reply to a Card or a Draft -> a new Draft that honours the comment.
-// ✅ / 🙈 buttons: Application and dismissal. Assessments are never recalculated. Regenerated Drafts are stored with the model and the prompt version.
+// 🔁 under a Card -> a new Draft in the same Card (the button shows ⏳ meanwhile); a text reply to a Card or a Draft -> a new Draft that honours the comment.
+// ✅ / 🙈 buttons: Application and dismissal (the button keeps a mark); the reply to the «why not interested?» prompt is the dismissal reason.
+// Assessments are never recalculated. Regenerated Drafts are stored with the model and the prompt version.
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { redraft } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
-import { renderDraft, reasonMarkup } from './card.js';
-import { APPLICATION_DDL, REASONS, apply, dismiss, styleSamples, rememberFinalPrompt, finalPromptOf, saveFinalText } from './applications.js';
+import { renderDraft, cardMarkup, cardText } from './card.js';
+import { APPLICATION_DDL, REDRAFT_DDL, apply, dismiss, cardState, latestDraft, styleSamples, rememberFinalPrompt, finalPromptOf, saveFinalText, rememberReasonPrompt, reasonPromptOf, saveReason } from './applications.js';
 
 export const STATE_DDL = 'CREATE TABLE IF NOT EXISTS bot_state (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID';
 
-export const REDRAFT_DDL = `CREATE TABLE IF NOT EXISTS redrafts (
-  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL PRIMARY KEY,
-  draft TEXT NOT NULL, comment TEXT, model TEXT, prompt_version TEXT NOT NULL, raw TEXT, created_at TEXT NOT NULL)`;
+export { REDRAFT_DDL };
 
 // The Draft text a message carries, for the Vacancy it belongs to: a regenerated Draft, or the original one in a Card
 // (or in an old Draft message from before the Draft moved into the Card).
@@ -25,16 +24,8 @@ function draftOf(app, messageId) {
   return draft ? { source: d.source, id: d.id, draft } : null;
 }
 
-// The Draft the Owner most likely sent: the latest regenerated one, else the original.
-function latestDraft(app, { source, id }) {
-  const re = app.prepare('SELECT draft FROM redrafts WHERE source = ? AND id = ? ORDER BY created_at DESC LIMIT 1').get(source, id);
-  if (re) return re.draft;
-  const a = app.prepare('SELECT result FROM assessments WHERE source = ? AND id = ? AND result IS NOT NULL').get(source, id);
-  return (a && JSON.parse(a.result).draft) || null;
-}
-
-// ✅ -> an Application (once) and an offer to forward the final text; 🙈 -> a dismissal and an offer to pick a reason.
-async function cardAction(kind, key, reason, { app, send }) {
+// ✅ -> an Application (once) and an offer to forward the final text; 🙈 -> a dismissal and a prompt to reply with the reason.
+async function cardAction(kind, key, { app, send }) {
   if (kind === 'ap') {
     const draft = latestDraft(app, key);
     if (!apply(app, key, draft)) return;
@@ -42,33 +33,41 @@ async function cardAction(kind, key, reason, { app, send }) {
       ? 'Заявку створено ✅ Останню Чернетку збережено як фінальний текст. Якщо відправив інший, відповідай на це повідомлення ним.'
       : 'Заявку створено ✅ За бажанням відповідай на це повідомлення фінальним текстом, який відправив: він стане зразком стилю.');
     rememberFinalPrompt(app, sent.message_id, key);
-  } else if (kind === 'ni') {
+  } else {
     dismiss(app, key);
-    await send('Причина?', reasonMarkup(key.source, key.id, REASONS));
-  } else if (REASONS[reason]) {
-    dismiss(app, key, reason);
+    const sent = await send('Чому не цікаво? Відповідай на це повідомлення, одним реченням.');
+    rememberReasonPrompt(app, sent.message_id, key);
   }
 }
 
-// deps: app, owner (chat id), send(text, extra) -> {message_id}, answer(callbackId), llm(prompt), model, cv, fetchText (optional), log.
-export async function handleUpdate(update, { app, owner, send, answer, llm, model, cv = '', fetchText, log = () => {} }) {
+// deps: app, owner (chat id), send(text, extra) -> {message_id}, edit(messageId, text, extra), setMarkup(messageId, extra), answer(callbackId),
+//       lists (for the Card text), llm(prompt), model, cv, fetchText (optional), log.
+export async function handleUpdate(update, { app, owner, send, edit, setMarkup, answer, lists = {}, llm, model, cv = '', fetchText, log = () => {} }) {
   const cb = update.callback_query;
   const msg = update.message;
   const chat = cb ? cb.message?.chat?.id : msg?.chat?.id;
   const from = cb ? cb.from?.id : msg?.from?.id;
   if (String(chat) !== String(owner) || String(from) !== String(owner)) return false;
 
+  // The Card's message, when it has one: its buttons and text are the feedback for the Owner's presses.
+  const cardMessage = ({ source, id }) => app.prepare('SELECT message_id FROM cards WHERE source = ? AND id = ?').get(source, id)?.message_id || 0;
+  const showMarkup = async (key, busy = false) => {
+    const mid = cardMessage(key);
+    if (mid) await setMarkup(mid, cardMarkup(key.source, key.id, { ...cardState(app, key), busy })).catch((e) => log(`${key.source} ${key.id} buttons failed: ${e.message}`));
+  };
+
   let key, previous = '', comment = '';
   if (cb) {
-    const m = /^(rd|ap|ni|nr):([a-z]+):(\d+)(?::([a-z]+))?$/.exec(cb.data ?? '');
+    const m = /^(rd|ap|ni):([a-z]+):(\d+)$/.exec(cb.data ?? '');
     if (!m) return false;
-    const [, kind, source, id, reason] = m;
+    const [, kind, source, id] = m;
     key = { source, id: +id };
     await answer(cb.id).catch(() => {});
     if (kind !== 'rd') {
       if (!app.prepare('SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(key.source, key.id)) return false;
       try {
-        await cardAction(kind, key, reason, { app, send });
+        await cardAction(kind, key, { app, send });
+        await showMarkup(key);
       } catch (e) {
         log(`${key.source} ${key.id} ${kind} failed: ${e.message}`);
       }
@@ -77,6 +76,12 @@ export async function handleUpdate(update, { app, owner, send, answer, llm, mode
   } else {
     const replyTo = msg?.reply_to_message?.message_id;
     if (!replyTo || !msg.text) return false;
+    const rp = reasonPromptOf(app, replyTo);
+    if (rp) {
+      saveReason(app, rp, msg.text.trim());
+      await send('Причину збережено.').catch(() => {});
+      return true;
+    }
     const fp = finalPromptOf(app, replyTo);
     if (fp) {
       saveFinalText(app, fp, msg.text.trim());
@@ -91,14 +96,21 @@ export async function handleUpdate(update, { app, owner, send, answer, llm, mode
   }
   const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(key.source, key.id);
   if (!j) return false;
+  const card = cardMessage(key);
+  await showMarkup(key, true);
   try {
     const company = fetchText ? await companyInfo(j, { app, fetchText }) : '';
     const r = await redraft(j, { run: llm, model, cv, company, samples: styleSamples(app), previous, comment });
-    const sent = await send(renderDraft(r.draft));
+    // The Card only shows a Draft when it has Assessments; without them the Draft goes out as a separate message.
+    const inCard = card && app.prepare('SELECT 1 FROM assessments WHERE source = ? AND id = ? AND result IS NOT NULL').get(key.source, key.id);
+    const messageId = inCard ? card : (await send(renderDraft(r.draft))).message_id;
     app.prepare('INSERT OR REPLACE INTO redrafts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(key.source, key.id, sent.message_id, r.draft, comment || null, r.model ?? null, r.promptVersion, r.raw, new Date().toISOString());
+      .run(key.source, key.id, messageId, r.draft, comment || null, r.model ?? null, r.promptVersion, r.raw, new Date().toISOString());
+    if (inCard) await edit(card, cardText(app, lists, j), cardMarkup(key.source, key.id, cardState(app, key)));
+    else await showMarkup(key);
   } catch (e) {
     log(`${key.source} ${key.id} redraft failed: ${e.message}`);
+    await showMarkup(key);
     await send('Не вдалося перегенерувати Чернетку, спробуй ще раз.').catch(() => {});
   }
   return true;
@@ -124,7 +136,7 @@ export async function poll({ getUpdates, handle, log, signal, offset = 0, saveOf
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { sendMessage, answerCallbackQuery, getUpdates } = await import('./telegram.js');
+  const { sendMessage, editMessageText, editMessageReplyMarkup, answerCallbackQuery, getUpdates } = await import('./telegram.js');
   const { runCli, DEFAULT_CMD } = await import('./llm.js');
   const { HEADERS } = await import('./net.js');
   const { readFileSync } = await import('node:fs');
@@ -138,9 +150,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   app.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
   app.exec(STATE_DDL + ';' + REDRAFT_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
+  const { loadList } = await import('./facts.js');
   const deps = {
     app, owner, cv, log, model: llmCmd,
+    lists: { agencies: loadList(process.env.AGENCY_LIST ?? 'lists/agencies.txt') },
     send: (text, extra) => sendMessage(token, owner, text, extra),
+    edit: (messageId, text, extra) => editMessageText(token, owner, messageId, text, extra),
+    setMarkup: (messageId, extra) => editMessageReplyMarkup(token, owner, messageId, extra),
     answer: (id) => answerCallbackQuery(token, id),
     llm: (prompt) => runCli(llmCmd, prompt),
     fetchText: async (url) => {

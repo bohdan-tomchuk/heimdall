@@ -1,3 +1,6 @@
+import { facts } from './facts.js';
+import { latestDraft } from './applications.js';
+
 // Vacancy Card text for Telegram (HTML parse mode): title, publisher, Facts, Assessments, apply form, labelled links, Draft.
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // A link labelled with where it leads; the URL sits in href only, so it never eats the Card's visible length.
@@ -105,12 +108,20 @@ export function renderCard(j, f, twins = [], assessments = null) {
 export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<pre>${esc(draft)}</pre>`;
 
 // Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested); callback_data carries the Vacancy key.
-export const cardMarkup = (source, id) => ({ reply_markup: { inline_keyboard: [[
-  { text: '🔁', callback_data: `rd:${source}:${id}` },
-  { text: '✅ Подав', callback_data: `ap:${source}:${id}` },
-  { text: '🙈 Не цікаво', callback_data: `ni:${source}:${id}` },
+// ✅ / 🙈 keep a mark once pressed; ⏳ replaces 🔁 while a Draft is being generated.
+export const cardMarkup = (source, id, { applied, dismissed, busy } = {}) => ({ reply_markup: { inline_keyboard: [[
+  { text: busy ? '⏳' : '🔁', callback_data: `rd:${source}:${id}` },
+  { text: applied ? '✅ Подано ✔' : '✅ Подав', callback_data: `ap:${source}:${id}` },
+  { text: dismissed ? '🙈 Відхилено ✔' : '🙈 Не цікаво', callback_data: `ni:${source}:${id}` },
 ]] } });
 
-export const reasonMarkup = (source, id, reasons) => ({ reply_markup: { inline_keyboard: [
-  Object.entries(reasons).map(([k, label]) => ({ text: label, callback_data: `nr:${source}:${id}:${k}` })),
-] } });
+// The Card as it should look now: Facts, Assessments, the latest Draft, Twins folded in.
+export function cardText(app, lists, j) {
+  const twins = app.prepare(`SELECT j.* FROM card_twins t JOIN jobs j ON j.source = t.source AND j.id = t.id
+    WHERE t.card_source = ? AND t.card_id = ? ORDER BY j.source, j.id`).all(j.source, j.id);
+  const r = app.prepare('SELECT result FROM assessments WHERE source = ? AND id = ?').get(j.source, j.id)?.result;
+  const a = r ? JSON.parse(r) : null;
+  const draft = a && latestDraft(app, j);
+  if (draft) a.draft = draft;
+  return renderCard(j, facts(j, app, lists), twins, a);
+}

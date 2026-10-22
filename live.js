@@ -8,13 +8,13 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import * as cheerio from 'cheerio';
 import { inSegment, classify } from './classifier.js';
-import { renderCard, cardMarkup } from './card.js';
-import { facts, loadList } from './facts.js';
+import { cardText, cardMarkup } from './card.js';
+import { loadList } from './facts.js';
 import { loadProfile, exceedsExperience } from './profile.js';
 import { findTwin } from './twin.js';
 import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
-import { APPLICATION_DDL, styleSamples } from './applications.js';
+import { APPLICATION_DDL, REDRAFT_DDL, styleSamples, cardState } from './applications.js';
 import { runBoards, loadBoards } from './boards.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
@@ -54,7 +54,7 @@ export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer si
 export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMARY KEY, ok_at TEXT NOT NULL) WITHOUT ROWID';
 
 export function initDb(app, raw) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL + ';' + REDRAFT_DDL);
   ensureJobsColumns(app);
   if (!app.prepare('PRAGMA table_info(live)').all().some((c) => c.name === 'board')) app.exec('ALTER TABLE live ADD COLUMN board TEXT');
   raw.exec(RAW_DDL);
@@ -73,8 +73,13 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
   initDb(app, raw);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
   const isSilent = silent ?? (() => first);
-  const known = (id) => app.prepare('SELECT 1 FROM live WHERE source = ? AND id = ? UNION ALL SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(source, id, source, id)
-    || raw.prepare('SELECT 1 FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
+  // A job stored as closed but back in the feed was reopened (same id): fetch it again.
+  const known = (id) => {
+    if (app.prepare('SELECT 1 FROM live WHERE source = ? AND id = ?').get(source, id)) return true;
+    const j = app.prepare('SELECT is_active FROM jobs WHERE source = ? AND id = ?').get(source, id);
+    if (j) return !!j.is_active;
+    return !!raw.prepare('SELECT 1 FROM raw WHERE source = ? AND id = ? AND status = 200').get(source, id);
+  };
   const now = () => new Date().toISOString();
   const addLive = app.prepare('INSERT INTO live VALUES (?, ?, ?, ?, ?, ?, ?)');
   const setState = app.prepare('UPDATE live SET state = ? WHERE source = ? AND id = ?');
@@ -107,10 +112,6 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
     throw e;
   }
 
-  const stored = (j) => {
-    const r = app.prepare('SELECT result FROM assessments WHERE source = ? AND id = ?').get(j.source, j.id)?.result;
-    return r ? JSON.parse(r) : null;
-  };
   // Calls the LLM and stores its answer. Returns false when the CLI failed (nothing stored: retried next pass).
   const runLlm = async (j) => {
     try {
@@ -125,11 +126,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
     }
   };
 
-  const cardText = (j) => {
-    const twins = app.prepare(`SELECT j.* FROM card_twins t JOIN jobs j ON j.source = t.source AND j.id = t.id
-      WHERE t.card_source = ? AND t.card_id = ? ORDER BY j.source, j.id`).all(j.source, j.id);
-    return renderCard(j, facts(j, app, lists), twins, stored(j));
-  };
+  const markup = (j) => cardMarkup(j.source, j.id, cardState(app, j));
   const twinSince = new Date(Date.now() - TWIN_DAYS * 86_400_000).toISOString().slice(0, 10);
   const twinCandidates = (j) => app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
     WHERE c.source != ? AND c.message_id != 0 AND j.in_export = 1 AND j.date >= ?`).all(j.source, twinSince);
@@ -162,10 +159,10 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
         const twin = findTwin(j, twinCandidates(j));
         if (twin) {
           app.prepare('INSERT OR IGNORE INTO card_twins VALUES (?, ?, ?, ?)').run(twin.source, twin.id, source, id);
-          await edit(twin.message_id, cardText(twin), cardMarkup(twin.source, twin.id));
+          await edit(twin.message_id, cardText(app, lists, twin), markup(twin));
         } else {
           if (llm) await runLlm(j);
-          const msg = await send(cardText(j), cardMarkup(source, id));
+          const msg = await send(cardText(app, lists, j), markup(j));
           app.prepare('INSERT OR REPLACE INTO cards VALUES (?, ?, ?)').run(source, id, msg?.message_id ?? 0);
           stats.sent++;
         }
@@ -183,7 +180,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
     for (const j of pending) {
       if (!await runLlm(j)) break; // CLI down or out of quota: stop, no point hammering it
       try {
-        await edit(j.message_id, cardText(j), cardMarkup(j.source, j.id));
+        await edit(j.message_id, cardText(app, lists, j), markup(j));
         stats.assessed = (stats.assessed ?? 0) + 1;
       } catch (e) {
         stats.failed++;

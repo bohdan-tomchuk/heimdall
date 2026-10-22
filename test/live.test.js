@@ -72,6 +72,17 @@ test('parked page is retried; 404 is dropped; jobs already in jobs/raw are not r
   A.equal(t.app.prepare('SELECT 1 FROM live WHERE id = 9').get(), undefined);
 });
 
+test('job stored as closed that comes back in the feed is reopened: fetched again and carded', async () => {
+  const t = setup({ 1: SEGMENT, 5: SEGMENT });
+  t.d.feed = [item(1)]; await t.run();
+  t.app.prepare("INSERT INTO jobs (source, id, url, is_active, in_export) VALUES ('djinni', 5, 'u', 0, 1)").run();
+  t.d.feed = [item(1), item(5)]; await t.run();
+  A.equal(t.sent.length, 1);
+  A.match(t.sent[0], /T5/);
+  await t.run();
+  A.equal(t.sent.length, 1);
+});
+
 test('card text escapes HTML and shows salary', () => {
   const j = { title: 'A <b> & B', company: 'X', url: 'https://x/?a=1&b=2', salary_min: 3000, salary_max: 4500, salary_currency: '$' };
   A.equal(renderCard(j), '<b>A &lt;b&gt; &amp; B</b>\nX\n$3 000–4 500\n\nФорми немає — вакансія закрита\n<a href="https://x/?a=1&amp;b=2">Вакансія на Джерелі</a>');

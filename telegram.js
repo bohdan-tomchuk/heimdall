@@ -28,6 +28,16 @@ export async function editMessageText(token, chatId, messageId, text, extra = {}
   return r.j.result;
 }
 
+// Swaps only the buttons (the Owner sees a press registered while the LLM works).
+export async function editMessageReplyMarkup(token, chatId, messageId, extra) {
+  const r = await call(token, 'editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, ...extra });
+  if (!r.res.ok || !r.j.ok) {
+    if (/message is not modified/.test(r.j.description ?? '')) return null;
+    throw failure(r);
+  }
+  return r.j.result;
+}
+
 export async function answerCallbackQuery(token, id) {
   await call(token, 'answerCallbackQuery', { callback_query_id: id });
 }
