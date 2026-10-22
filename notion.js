@@ -74,3 +74,36 @@ export function notionClient(token) {
     return j;
   };
 }
+
+// Journal -> Notion «Листування»: one page per Message, created once (Messages never change). A Message with a Card waits for the Card's page, so push Cards first.
+const MESSAGE_LABELS = { in: 'Вхідне', out: 'Вихідне' };
+export async function pushMessages(app, notion, dataSourceId) {
+  app.exec(NOTION_DDL);
+  const stats = { created: 0, failed: 0 };
+  const rows = app.prepare(`SELECT m.*, n.page_id card_page FROM messages m
+    LEFT JOIN notion_pages n ON n.source = m.card_source AND n.id = m.card_id
+    WHERE m.notion_page_id IS NULL AND (m.card_source IS NULL OR n.page_id IS NOT NULL) ORDER BY m.sent_at`).all();
+  for (const m of rows) {
+    const properties = {
+      Name: { title: [{ text: { content: (m.subject || '(no subject)').slice(0, 2000) } }] },
+      Date: { date: { start: m.sent_at } },
+      Direction: select(MESSAGE_LABELS[m.direction]),
+      Channel: select(m.channel),
+      Counterpart: text(m.counterpart),
+      Text: text(m.body),
+      Link: { url: m.link },
+      Event: select(m.event),
+      Confidence: select(m.confidence),
+      'Картка': { relation: m.card_page ? [{ id: m.card_page }] : [] },
+    };
+    try {
+      const page = await notion('POST', 'pages', { parent: { type: 'data_source_id', data_source_id: dataSourceId }, properties });
+      app.prepare('UPDATE messages SET notion_page_id = ? WHERE channel = ? AND ext_id = ?').run(page.id, m.channel, m.ext_id);
+      stats.created++;
+    } catch (e) {
+      stats.failed++;
+      stats.error = e.message;
+    }
+  }
+  return stats;
+}

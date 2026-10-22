@@ -129,7 +129,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
   const markup = (j) => cardMarkup(j.source, j.id, cardState(app, j));
   const twinSince = new Date(Date.now() - TWIN_DAYS * 86_400_000).toISOString().slice(0, 10);
   const twinCandidates = (j) => app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
-    WHERE c.source != ? AND c.message_id != 0 AND j.in_export = 1 AND j.date >= ?`).all(j.source, twinSince);
+    WHERE c.source != ? AND c.message_id > 0 AND j.in_export = 1 AND j.date >= ?`).all(j.source, twinSince);
 
   const todo = app.prepare("SELECT * FROM live WHERE source = ? AND state NOT IN ('sent', 'done') ORDER BY id").all(source);
   for (const row of todo) {
@@ -175,7 +175,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
   }
   if (llm) { // Cards sent without Assessments (LLM was down): fill them in by editing the Card
     const pending = app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
-      WHERE c.source = ? AND c.message_id != 0 AND NOT EXISTS (SELECT 1 FROM assessments a WHERE a.source = c.source AND a.id = c.id)
+      WHERE c.source = ? AND c.message_id > 0 AND NOT EXISTS (SELECT 1 FROM assessments a WHERE a.source = c.source AND a.id = c.id)
       ORDER BY c.id`).all(source);
     for (const j of pending) {
       if (!await runLlm(j)) break; // CLI down or out of quota: stop, no point hammering it
