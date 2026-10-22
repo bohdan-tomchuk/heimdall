@@ -270,4 +270,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       log(`${source} pass failed: ${e.message}`);
     }
   }
+  // Dashboard: optional, skipped without a Notion token.
+  const { NOTION_TOKEN, NOTION_DATA_SOURCE_ID } = process.env;
+  if (NOTION_TOKEN && NOTION_DATA_SOURCE_ID) {
+    const { pushCards, notionClient } = await import('./notion.js');
+    log('notion push:', await pushCards(app, notionClient(NOTION_TOKEN), NOTION_DATA_SOURCE_ID));
+  }
 }
