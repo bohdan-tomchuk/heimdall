@@ -58,16 +58,18 @@ function cardByCompany(app, company, counterpart) {
   return hits[0] ? { source: hits[0].source, id: hits[0].id } : null;
 }
 
-// m: {channel, id, threadId, direction: 'in'|'out', counterpart, subject, body, sentAt (ISO), link}
+// m: {channel, id, threadId, direction: 'in'|'out', counterpart, subject, body, sentAt (ISO), link, card?: {source, id} (exact Card), jobRelated?: true}
 // -> 'duplicate' | 'dropped' | 'logged'. A Message of an already logged thread is logged too and keeps that thread's Card (none stays none).
 // A Message of no known Card is logged without one: the Owner applied outside the bot, or a recruiter wrote first. No Card is invented.
 export async function ingest(app, m, { llm }) {
   if (app.prepare('SELECT 1 FROM seen WHERE channel = ? AND ext_id = ?').get(m.channel, m.id)) return 'duplicate';
   const thread = m.threadId && app.prepare('SELECT card_source source, card_id id FROM messages WHERE channel = ? AND thread_id = ? LIMIT 1').get(m.channel, m.threadId);
   const c = await classifyMail(llm, m);
+  if (m.jobRelated) c.job_related = true; // a channel that only carries job threads (Djinni inbox)
   let result = 'dropped';
   if (c.job_related || thread) {
-    const card = (thread ? (thread.source ? thread : null) : cardByCompany(app, c.company, m.counterpart)) ?? { source: null, id: null };
+    const known = m.card && app.prepare('SELECT 1 FROM cards WHERE source = ? AND id = ? AND message_id > 0').get(m.card.source, m.card.id) ? m.card : null;
+    const card = (known ?? (thread ? (thread.source ? thread : null) : cardByCompany(app, c.company, m.counterpart))) ?? { source: null, id: null };
     app.prepare('INSERT INTO messages (channel, ext_id, thread_id, direction, counterpart, subject, body, sent_at, link, card_source, card_id, event, confidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(m.channel, m.id, m.threadId ?? null, m.direction, m.counterpart ?? null, m.subject ?? null, m.body ?? null, m.sentAt, m.link ?? null, card.source, card.id, c.event, c.confidence);
     result = 'logged';

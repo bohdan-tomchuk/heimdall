@@ -30,6 +30,7 @@ export async function applyStatuses(app, notion) {
     if (!(expected in RANK) || (target.status !== 'Відмова' && RANK[target.status] < RANK[expected])) continue; // never step back; final statuses stay
     try {
       const now = (await notion('GET', `pages/${page.page_id}`)).properties?.Status?.select?.name;
+      if (now === target.status) { app.prepare('INSERT OR REPLACE INTO auto_status VALUES (?, ?, ?)').run(key.source, key.id, now); continue; } // a parallel pass already set it
       if (now !== expected) { app.prepare('INSERT OR IGNORE INTO manual_status VALUES (?, ?)').run(key.source, key.id); stats.manual++; continue; }
       await notion('PATCH', `pages/${page.page_id}`, { properties: { Status: { select: { name: target.status } }, 'Auto status': text(target.reason) } });
       app.prepare('INSERT OR REPLACE INTO auto_status VALUES (?, ?, ?)').run(key.source, key.id, target.status);

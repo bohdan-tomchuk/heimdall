@@ -21,7 +21,7 @@ const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation
 
 // Vacancy text is untrusted input to an agentic CLI: run it in an empty throwaway directory (not next to the databases) without our secrets.
 // Disabling the CLI's tools and a separate system user are the server's job (ticket 10).
-const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OWNER_CHAT_ID', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'NOTION_TOKEN', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN'];
+const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OWNER_CHAT_ID', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'NOTION_TOKEN', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'DJINNI_EMAIL', 'DJINNI_PASSWORD'];
 const cliEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.includes(k)));
 
 export async function runCli(cmd, prompt, timeoutMs = 120_000) {

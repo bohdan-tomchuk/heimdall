@@ -84,3 +84,13 @@ test('a Card push does not undo an automatic Status', async () => {
   await pushCards(t.app, t.notion, 'ds');
   A.equal(t.status(), 'Співбесіди');
 });
+
+test('a parallel pass that already set the same Status is not mistaken for a hand edit', async () => {
+  const t = setup();
+  await pushCards(t.app, t.notion, 'ds');
+  t.mail('rejection');
+  t.pages.p1.Status = { select: { name: 'Відмова' } }; // the other pass got there first
+  A.deepEqual(await applyStatuses(t.app, t.notion), { set: 0, manual: 0, failed: 0 });
+  t.mail('offer');
+  A.equal(t.app.prepare('SELECT COUNT(*) n FROM manual_status').get().n, 0);
+});

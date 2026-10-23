@@ -49,10 +49,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   initDb(app, new DatabaseSync(':memory:'));
   const llmCmd = process.env.LLM_CMD || DEFAULT_CMD;
   const gmail = gmailClient({ clientId: GMAIL_CLIENT_ID, clientSecret: GMAIL_CLIENT_SECRET, refreshToken: GMAIL_REFRESH_TOKEN });
+  const llm = (p) => runCli(llmCmd, p);
   try {
-    log('mail pass:', await runMailPass({ app, gmail, llm: (p) => runCli(llmCmd, p), backfillDays: +(process.env.MAIL_BACKFILL_DAYS || 30), log }));
+    log('mail pass:', await runMailPass({ app, gmail, llm, backfillDays: +(process.env.MAIL_BACKFILL_DAYS || 30), log }));
   } catch (e) {
     log(`mail pass failed: ${e.message}`);
+  }
+  const { DJINNI_EMAIL, DJINNI_PASSWORD } = process.env;
+  if (DJINNI_EMAIL && DJINNI_PASSWORD) {
+    try {
+      const { readInbox } = await import('./djinni_inbox.js');
+      log('djinni inbox:', await readInbox({ app, email: DJINNI_EMAIL, password: DJINNI_PASSWORD, ingestFn: (m) => ingest(app, m, { llm }), log }));
+    } catch (e) {
+      log(`djinni inbox failed: ${e.message}`);
+    }
   }
   if (NOTION_TOKEN && NOTION_DATA_SOURCE_ID && NOTION_MESSAGES_DS_ID) {
     const notion = notionClient(NOTION_TOKEN);
