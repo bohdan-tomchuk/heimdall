@@ -3,6 +3,7 @@
 // so the Owner's later stages set by hand in Notion (Співбесіди, Офер, Відмова) survive every other push.
 import { createHash } from 'node:crypto';
 import { latestDraft } from './applications.js';
+import { STATUS_DDL } from './status.js';
 
 export const NOTION_DDL = `CREATE TABLE IF NOT EXISTS notion_pages (
   source TEXT NOT NULL, id INTEGER NOT NULL, page_id TEXT NOT NULL,
@@ -39,13 +40,15 @@ export function cardRows(app) {
 
 // notion(method, path, body) -> Promise<json>; throws on a non-ok reply. A failed row is retried next pass.
 export async function pushCards(app, notion, dataSourceId) {
-  app.exec(NOTION_DDL);
+  app.exec(NOTION_DDL + ';' + STATUS_DDL);
   const stats = { created: 0, updated: 0, failed: 0 };
   for (const { key, status, props } of cardRows(app)) {
     const hash = createHash('sha1').update(JSON.stringify(props)).digest('hex');
     const prev = app.prepare('SELECT page_id, status, hash FROM notion_pages WHERE source = ? AND id = ?').get(key.source, key.id);
     if (prev && prev.status === status && prev.hash === hash) continue;
-    const properties = !prev || prev.status !== status ? { ...props, Status: select(status) } : props;
+    // A Card whose Status the Journal or the Owner has taken over keeps it (ADR 0004).
+    const owned = app.prepare('SELECT 1 FROM auto_status WHERE source = ? AND id = ? UNION SELECT 1 FROM manual_status WHERE source = ? AND id = ?').get(key.source, key.id, key.source, key.id);
+    const properties = !owned && (!prev || prev.status !== status) ? { ...props, Status: select(status) } : props;
     try {
       const pageId = prev
         ? (await notion('PATCH', `pages/${prev.page_id}`, { properties }), prev.page_id)

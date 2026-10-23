@@ -58,5 +58,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const notion = notionClient(NOTION_TOKEN);
     log('notion cards:', await pushCards(app, notion, NOTION_DATA_SOURCE_ID)); // Messages relate to Card pages
     log('notion messages:', await pushMessages(app, notion, NOTION_MESSAGES_DS_ID));
+    log('auto status:', await (await import('./status.js')).applyStatuses(app, notion));
   }
 }
