@@ -189,6 +189,20 @@ test('Twin on another Source edits the existing Card: no new Card, once, and sur
   A.match(t.edits[0][1], /також на DOU\n[^\n]*\n<a href="https:\/\/jobs\.dou\.ua\/companies\/x\/vacancies\/2\/">Вакансія на DOU<\/a>/);
 });
 
+test('Twin candidate with no date (live DOU) still folds', async () => {
+  const t = setup({ 1: { ...TWINABLE, date: null }, 2: TWINABLE, 3: SEGMENT });
+  t.d.feed = [item(3)]; await t.run(); // first Djinni pass is silent
+  t.d.source = 'dou';
+  t.d.feed = [{ id: 1, url: 'https://jobs.dou.ua/companies/x/vacancies/1/' }]; await t.run(); // silent first pass
+  t.app.prepare("UPDATE live SET state = 'ready', silent = 0 WHERE source = 'dou' AND id = 1").run();
+  await t.run();
+  A.equal(t.sent.length, 1);
+  t.d.source = 'djinni';
+  t.d.feed = [item(2)]; await t.run();
+  A.equal(t.sent.length, 1);
+  A.equal(t.edits.length, 1);
+});
+
 const DESC = 'We are stabilizing and improving our MVP with Node.js.';
 const answer = (quote = 'stabilizing and improving our MVP') => JSON.stringify({
   work_type: ['maintenance'], chaos_markers: false, real_model: 'product', scope_vs_grade: 'match',
@@ -211,7 +225,7 @@ test('LLM failure: Card goes with Facts, next pass edits Assessments in, no dupl
   A.equal(t.edits.length, 1);
   A.match(t.edits[0][1], /Оцінки \(LLM\)[\s\S]*Модель: продукт[\s\S]*<blockquote expandable>[\s\S]*stabilizing and improving our MVP/);
   const row = t.app.prepare('SELECT * FROM assessments').get();
-  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v5'); A.ok(row.raw);
+  A.equal(row.model, 'fake'); A.equal(row.prompt_version, 'assess-v6'); A.ok(row.raw);
   A.equal(t.sent.length, 1); // the Draft is edited into the Card, no message of its own
   A.match(t.edits[0][1], /Чернетка відгуку<\/b>\n<pre>d{600}<\/pre>$/);
   await run();

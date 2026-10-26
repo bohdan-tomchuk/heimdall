@@ -46,7 +46,7 @@ test('🔁 edits the Card in place with the new Draft, shows ⏳ meanwhile, and 
   A.match(t.edits[0].text, /Vue dev/);
   A.deepEqual(buttons(t.edits[0].extra), ['🔁', '✅ Подав', '🙈 Не цікаво']);
   const row = t.app.prepare('SELECT * FROM redrafts').get();
-  A.equal(row.message_id, 400); A.equal(row.model, 'test-model'); A.equal(row.prompt_version, 'redraft-v2'); A.equal(row.comment, null);
+  A.equal(row.message_id, 400); A.equal(row.model, 'test-model'); A.equal(row.prompt_version, 'redraft-v3'); A.equal(row.comment, null);
   A.equal(t.app.prepare('SELECT count(*) n FROM assessments').get().n, 1);
 });
 

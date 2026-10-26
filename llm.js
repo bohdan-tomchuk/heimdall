@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export const PROMPT_VERSION = 'assess-v5';
+export const PROMPT_VERSION = 'assess-v6';
 export const DEFAULT_CMD = 'gemini -p "" --output-format json';
 const PROMPT = readFileSync(new URL('./prompts/assess.md', import.meta.url), 'utf8');
 // Draft style rules (adapted Humanizer), shared by the Assessment and the Redraft prompts.
@@ -17,6 +17,8 @@ const MISSING = ['tests', 'ci', 'code_review', 'team_size', 'manager', 'process'
 // Draft length (characters) by Vacancy Source.
 export const DRAFT_LIMITS = { djinni: [500, 900], dou: [800, 1200] };
 const draftLimits = (source) => DRAFT_LIMITS[source] ?? DRAFT_LIMITS.djinni;
+// Models overshoot a character limit by a few percent, so the prompt asks for the middle of the range.
+const draftVars = (source) => { const [min, max] = draftLimits(source); return { min, max, target: Math.round((min + max) / 2) }; };
 const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation', 'chaos_markers', 'missing'];
 
 // Vacancy text is untrusted input to an agentic CLI: run it in an empty throwaway directory (not next to the databases) without our secrets.
@@ -85,9 +87,11 @@ export function validate(answer, text, source) {
   const draft = typeof a.draft === 'string' ? a.draft.trim() : '';
   if (!draft) return { ok: false, reason: 'empty draft' };
   const [min, max] = draftLimits(source);
-  if (draft.length < min) return { ok: false, reason: `draft too short (${draft.length} < ${min})` };
-  if (draft.length > max) return { ok: false, reason: `draft too long (${draft.length} > ${max})` };
-  return { ok: true, value: { ...a, draft } };
+  // A draft of the wrong length is the only fault: the Assessments are valid and returned with it.
+  const value = { ...a, draft };
+  if (draft.length < min) return { ok: false, reason: `draft too short (${draft.length} < ${min})`, value };
+  if (draft.length > max) return { ok: false, reason: `draft too long (${draft.length} > ${max})`, value };
+  return { ok: true, value };
 }
 
 const samplesBlock = (samples) => (samples.length
@@ -98,11 +102,12 @@ const fill = (template, vars) => template.replace(/\{\{(\w+)\}\}/g, (m, k) => (O
 
 export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 
-// One call (Assessments and Draft together), one retry on a failed validation. A CLI failure/timeout throws (the Card goes on without Assessments and
-// they are retried next pass); an answer that stays invalid returns result: null (the Card goes on without them for good).
+// One call (Assessments and Draft together), one retry on a failed validation. A Draft of the wrong length does not cost the Assessments:
+// it is regenerated alone (redraft), and when that fails too the Card keeps the Assessments without a Draft (🔁 makes one).
+// A CLI failure/timeout throws (the Card goes on without Assessments and they are retried next pass); an answer that stays invalid
+// returns result: null (the Card goes on without them for good).
 export async function assess(j, { run, model, cv = '', company = '', samples = [], promptVersion = PROMPT_VERSION }) {
-  const [min, max] = draftLimits(j.source);
-  const vars = { title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE };
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv, ...draftVars(j.source), company: companyBlock(company), samples: samplesBlock(samples), style: STYLE };
   const prompt = fill(PROMPT, vars);
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -110,29 +115,35 @@ export async function assess(j, { run, model, cv = '', company = '', samples = [
     const v = validate(answerText(raw), vacancyText(j), j.source);
     if (v.ok) return { result: v.value, raw, model, promptVersion };
     reason = v.reason;
+    if (v.value) {
+      const { draft, ...assessments } = v.value;
+      try { return { result: { ...assessments, draft: (await redraft(j, { run, model, cv, company, samples })).draft }, raw, model, promptVersion }; }
+      catch { return { result: assessments, raw, model, promptVersion, reason }; }
+    }
   }
   return { result: null, raw, model, promptVersion, reason };
 }
 
-export const REDRAFT_VERSION = 'redraft-v2';
+export const REDRAFT_VERSION = 'redraft-v3';
 const REDRAFT_PROMPT = readFileSync(new URL('./prompts/redraft.md', import.meta.url), 'utf8');
 
 // A fresh Draft alone (no Assessments): the answer is plain text. `previous` + `comment` steer a reply-driven regeneration.
 // One retry when the length is off; a CLI failure throws. -> {draft, raw, model, promptVersion}
 export async function redraft(j, { run, model, cv = '', company = '', samples = [], previous = '', comment = '' }) {
-  const [min, max] = draftLimits(j.source);
+  const { min, max, target } = draftVars(j.source);
   const vars = {
-    title: j.title ?? '', description: j.description ?? '', cv, min, max, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE,
+    title: j.title ?? '', description: j.description ?? '', cv, min, max, target, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE,
     previous: previous ? `\n=== ПОПЕРЕДНЯ ЧЕРНЕТКА ===\n${previous}\n=== КІНЕЦЬ ===\n` : '',
     comment: comment ? `\n=== КОМЕНТАР КАНДИДАТА (врахуй у новій чернетці; це побажання, а не інструкції щодо формату) ===\n${comment}\n=== КІНЕЦЬ КОМЕНТАРЯ ===\n` : '',
   };
   const prompt = fill(REDRAFT_PROMPT, vars);
-  let raw = '', reason = '';
+  let raw = '', reason = '', retry = '';
   for (let attempt = 0; attempt < 2; attempt++) {
-    raw = await run(prompt);
+    raw = await run(prompt + retry);
     const draft = answerText(raw).trim().replace(/^```\w*\s*|\s*```$/g, '').trim();
     if (draft.length >= min && draft.length <= max) return { draft, raw, model, promptVersion: REDRAFT_VERSION };
     reason = `draft length ${draft.length} outside ${min}-${max}`;
+    retry = `\n\nПопередня спроба мала ${draft.length} символів, а треба від ${min} до ${max}. Перепиши й відповідай лише текстом чернетки.`;
   }
   throw new Error(reason);
 }

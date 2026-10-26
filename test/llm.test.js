@@ -75,3 +75,22 @@ test('runCli runs in an empty throwaway directory without our secrets', async ()
   A.equal(token, 'none');
   A.equal(files, '0');
 });
+
+test('a Draft of the wrong length is regenerated alone; the Assessments survive', async () => {
+  const j = { source: 'djinni', title: 'T', description: TEXT };
+  const calls = [];
+  const answers = [JSON.stringify({ ...good(), draft: 'x'.repeat(957) }), 'y'.repeat(700)];
+  const r = await assess(j, { run: async (p) => { calls.push(p); return answers[calls.length - 1]; }, model: 'm' });
+  A.equal(calls.length, 2); A.equal(r.result.draft, 'y'.repeat(700)); A.deepEqual(r.result.work_type, ['maintenance']);
+  A.match(calls[0], /цілься в ~700/);
+});
+
+test('when the regenerated Draft is also off, the Card keeps the Assessments without a Draft', async () => {
+  const j = { source: 'djinni', title: 'T', description: TEXT };
+  const calls = [];
+  const run = async (p) => { calls.push(p); return calls.length === 1 ? JSON.stringify({ ...good(), draft: 'x'.repeat(957) }) : 'z'.repeat(950); };
+  const r = await assess(j, { run, model: 'm' });
+  A.equal(calls.length, 3); // assess + redraft and its one retry
+  A.match(calls[2], /950 символів/);
+  A.ok(r.result); A.equal(r.result.draft, undefined); A.equal(r.result.real_model, 'product');
+});
