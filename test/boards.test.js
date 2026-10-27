@@ -14,6 +14,7 @@ import * as workday from '../drivers/workday.js';
 import * as wwr from '../drivers/wwr.js';
 import * as remotive from '../drivers/remotive.js';
 import * as nofluffjobs from '../drivers/nofluffjobs.js';
+import * as jobgether from '../drivers/jobgether.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -865,5 +866,61 @@ test('nofluffjobs pass: the first pass stores job-site Vacancies with no Cards',
   A.equal(rows.length, 1);
   A.deepEqual({ ...rows[0] }, { company: 'Vistulo (for a major N. American bank)', board: 'backend', source: 'nofluffjobs' });
   A.equal(details.length, 1);
+  A.equal(sent.length, 0);
+});
+
+const jgFixture = (name) => readFileSync(new URL(`./fixtures/jobgether-${name}.html`, import.meta.url), 'utf8');
+const jgGet = (log = []) => async (id, url) => {
+  log.push(url);
+  if (url.includes('/search-offers/')) return { status: 200, html: jgFixture('list') };
+  return { status: 200, html: jgFixture(url.includes('product-security') ? 'offer-us' : 'offer-europe') };
+};
+const jgPosting = async (name) => {
+  const item = { id: '6ae0fc2522c2644c03fc7a0e', url: 'https://jobgether.com/offer/6ae0fc2522c2644c03fc7a0e-senior-product-security-engineer', posting: {} };
+  const get = async () => ({ status: 200, html: jgFixture(name) });
+  return { id: item.id, url: item.url, detail: await jobgether.detail('software-development', item, { get }) };
+};
+
+test('jobgether list: offer links with a 24-hex id, pages until one has nothing new', async () => {
+  const log = [];
+  const items = await jobgether.list('software-development', { get: jgGet(log) });
+  A.equal(items.length, 12);
+  A.match(items[0].id, /^[0-9a-f]{24}$/);
+  A.ok(items[0].url.startsWith('https://jobgether.com/offer/' + items[0].id));
+  A.deepEqual(log, ['https://jobgether.com/search-offers/1?skill=software-development', 'https://jobgether.com/search-offers/2?skill=software-development']);
+  await A.rejects(jobgether.list('x', { get: async () => ({ status: 429 }) }), /HTTP 429/);
+});
+
+test('jobgether parse: real offer fixture', async () => {
+  const j = jobgether.parse(await jgPosting('offer-us'));
+  A.equal(j.title, 'Senior Product Security Engineer');
+  A.equal(j.company, 'GitHub');
+  A.equal(j.location, 'Remote (United States)');
+  A.equal(j.date, '2026-10-27');
+  A.equal(j.salary_raw, '124000–329200 USD/year');
+  A.equal(j.url, 'https://jobgether.com/offer/6ae0fc2522c2644c03fc7a0e-senior-product-security-engineer');
+  A.equal(j.apply_form, 'external');
+  A.ok(j.description.length > 200 && !/[<>]|&nbsp;/.test(j.description));
+  A.equal(accessibleFromUkraine(j), false);
+});
+
+test('jobgether accessibleFromUkraine: a Europe-wide offer is open', async () => {
+  const j = jobgether.parse(await jgPosting('offer-europe'));
+  A.equal(j.location, 'Remote (Europe, European Union, EMEA, Germany)');
+  A.equal(accessibleFromUkraine(j), true);
+});
+
+test('jobgether pass: the first pass stores job-site Vacancies with no Cards', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [], details = [];
+  await runBoards({
+    rows: parseBoards('| jobgether:software-development'), app, raw,
+    drivers: { jobgether: { ...jobgether, list: async (slug) => (await jobgether.list(slug, { get: jgGet() })).slice(0, 2), detail: async (slug, item) => { details.push(item.id); return jobgether.detail(slug, item, { get: jgGet() }); } } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  const rows = app.prepare('SELECT source, board FROM jobs').all();
+  A.equal(rows.length, 2);
+  A.ok(rows.every((r) => r.source === 'jobgether' && r.board === 'software-development'));
+  A.equal(details.length, 2);
   A.equal(sent.length, 0);
 });

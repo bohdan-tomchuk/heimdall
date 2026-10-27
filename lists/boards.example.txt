@@ -19,4 +19,4 @@ Sombra | site:html:sombrainc.com/careers
 Redtag | site:html:www.redtag.pro/careers@/vacancies/
 
 # Job sites: no company name
-| wwr:full-stack-programming wwr:back-end-programming remotive:software-dev nofluffjobs:fullstack nofluffjobs:backend nofluffjobs:frontend
+| wwr:full-stack-programming wwr:back-end-programming remotive:software-dev nofluffjobs:fullstack nofluffjobs:backend nofluffjobs:frontend jobgether:software-development
