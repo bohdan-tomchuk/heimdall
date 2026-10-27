@@ -1,5 +1,5 @@
 // Company boards (ATS): the Owner's list of boards -> postings fed into the live pass as one Source per platform.
-// List format: "Company | platform:slug [platform:slug ...]", "#" starts a comment. The list stays out of git (lists/boards.example.txt shows the shape).
+// List format: "Company | platform:slug [platform:slug ...]" (job sites: "| platform:slug", no company), "#" starts a comment. The list stays out of git (lists/boards.example.txt shows the shape).
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -9,7 +9,9 @@ import { JOBS_INSERT, jobValues, ensureBoardState } from './store.js';
 
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
-export const PLATFORMS = new Set(['greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'site', 'teamtailor', 'workday']);
+// Job sites list postings of many companies: their rows carry no company name, the Publisher comes from each posting.
+export const JOB_SITES = new Set(['wwr']);
+export const PLATFORMS = new Set(['greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'site', 'teamtailor', 'workday', ...JOB_SITES]);
 
 export function parseBoards(text) {
   const rows = [];
@@ -18,13 +20,14 @@ export function parseBoards(text) {
     if (!line) return;
     const fail = (why) => { throw new Error(`boards list line ${i + 1}: ${why} ("${raw.trim()}")`); };
     const [company, rest, ...extra] = line.split('|').map((s) => s.trim());
-    if (!company || !rest || extra.length) fail('expected "Company | platform:slug"');
+    if (!rest || extra.length) fail('expected "Company | platform:slug"');
     const boards = rest.split(/\s+/).map((b) => {
       const m = b.match(/^([a-z]+):(\S+)$/);
       if (!m) fail(`bad board "${b}", expected platform:slug`);
       if (!PLATFORMS.has(m[1])) fail(`unknown platform "${m[1]}"`);
       return { platform: m[1], slug: m[2] };
     });
+    if (!company && !boards.every((b) => JOB_SITES.has(b.platform))) fail('company name is required for company boards');
     rows.push({ company, boards });
   });
   return rows;

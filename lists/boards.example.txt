@@ -17,3 +17,6 @@ Pingle Studio | site:pinglestudio.com/career
 CHI Software | site:html:chisw.com/careers/vacancies/@/vacancies/
 Sombra | site:html:sombrainc.com/careers
 Redtag | site:html:www.redtag.pro/careers@/vacancies/
+
+# Job sites: no company name
+| wwr:full-stack-programming wwr:back-end-programming

@@ -4,6 +4,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { inBoardSegment, accessibleFromUkraine, UKRAINE, REMOTE, FILLER } from './classifier.js';
 import { onSites } from './facts.js';
+import { JOB_SITES } from './boards.js';
 
 const DAY = 86_400_000;
 const day = (iso) => iso.slice(0, 10);
@@ -72,7 +73,7 @@ function section(company, jobs, boards, frozen, db) {
 }
 
 export function companyReport(db) {
-  const jobs = db.prepare('SELECT * FROM jobs WHERE board IS NOT NULL ORDER BY company, date').all();
+  const jobs = db.prepare('SELECT * FROM jobs WHERE board IS NOT NULL ORDER BY company, date').all().filter((j) => !JOB_SITES.has(j.source));
   const hasState = !!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'board_state'").get();
   const state = new Map(hasState ? db.prepare('SELECT * FROM board_state').all().map((r) => [`${r.source}:${r.board}`, r]) : []);
   const byCompany = new Map();

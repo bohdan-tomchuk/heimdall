@@ -11,6 +11,7 @@ import * as smartrecruiters from '../drivers/smartrecruiters.js';
 import * as site from '../drivers/site.js';
 import * as teamtailor from '../drivers/teamtailor.js';
 import * as workday from '../drivers/workday.js';
+import * as wwr from '../drivers/wwr.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -715,4 +716,48 @@ test('site html detail: once the per-pass LLM budget is spent, new vacancies wai
   await site.detail(redtagSlug, redtagItem, { get, llm });
   await A.rejects(site.detail(redtagSlug, redtagItem, { get, llm }), /LLM budget/);
   A.equal(asked.length, 1);
+});
+
+const wwrFeed = () => readFileSync(new URL('./fixtures/wwr-category.rss', import.meta.url), 'utf8');
+
+test('boards list: a job-site row needs no company; a company board without one is an error with its line number', () => {
+  A.deepEqual(parseBoards('| wwr:full-stack wwr:back-end'), [{ company: '', boards: [{ platform: 'wwr', slug: 'full-stack' }, { platform: 'wwr', slug: 'back-end' }] }]);
+  A.throws(() => parseBoards('# c\n| greenhouse:nix'), /line 2/);
+  A.throws(() => parseBoards('| wwr:a greenhouse:nix'), /line 1/);
+});
+
+test('wwr parse: real RSS fixture', async () => {
+  const items = await wwr.list('full-stack-programming', { get: async () => ({ status: 200, html: wwrFeed() }) });
+  A.equal(items.length, 5);
+  const vested = items.find((i) => i.url.includes('vested'));
+  const j = wwr.parse(vested.posting, { company: 'ignored' });
+  A.equal(j.title, 'Senior Software Engineer');
+  A.equal(j.company, 'Vested, Inc.');
+  A.equal(j.location, 'Remote');
+  A.equal(j.date, '2026-10-26');
+  A.equal(j.url, 'https://weworkremotely.com/remote-jobs/vested-inc-senior-software-engineer-1');
+  A.equal(j.apply_form, 'external');
+  A.ok(j.description.length > 200 && !/[<>]|&nbsp;/.test(j.description));
+  const regions = Object.fromEntries(items.map((i) => [i.posting.region, wwr.parse(i.posting).location]));
+  A.equal(regions['USA Only'], 'Remote (USA Only)');
+  A.equal(regions['EMEA Only'], 'Remote (EMEA Only)');
+  A.equal(accessibleFromUkraine(wwr.parse(items.find((i) => i.posting.region === 'USA Only').posting)), false);
+  A.equal(accessibleFromUkraine(wwr.parse(items.find((i) => i.posting.region === 'EMEA Only').posting)), true);
+  await A.rejects(wwr.list('x', { get: async () => ({ status: 403 }) }), /HTTP 403/);
+});
+
+test('wwr pass: the first pass stores job-site Vacancies with the Publisher from the posting and sends no Cards', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  const items = await wwr.list('full-stack-programming', { get: async () => ({ status: 200, html: wwrFeed() }) });
+  await runBoards({
+    rows: parseBoards('| wwr:full-stack-programming'), app, raw,
+    drivers: { wwr: { ...wwr, list: async () => items } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  const rows = app.prepare('SELECT company, board, source FROM jobs').all();
+  A.equal(rows.length, 5);
+  A.ok(rows.every((r) => r.source === 'wwr' && r.board === 'full-stack-programming'));
+  A.ok(rows.some((r) => r.company === 'Vested, Inc.'));
+  A.equal(sent.length, 0);
 });

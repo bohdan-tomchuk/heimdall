@@ -78,3 +78,12 @@ test('market analytics skip board vacancies', () => {
   A.ok(!out.includes('C2'));
   A.match(out, /Сирих вакансій: \*\*1\*\*/);
 });
+
+test('report: job-site Vacancies are not companies', () => {
+  const d = db();
+  add(d, { id: 1 });
+  add(d, { id: 2, source: 'wwr', board: 'full-stack-programming', company: 'Toptal', title: 'Fullstack Node React Developer' });
+  const r = companyReport(d);
+  A.match(r, /Acme/);
+  A.ok(!/Toptal/.test(r));
+});
