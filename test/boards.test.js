@@ -15,6 +15,7 @@ import * as wwr from '../drivers/wwr.js';
 import * as remotive from '../drivers/remotive.js';
 import * as nofluffjobs from '../drivers/nofluffjobs.js';
 import * as jobgether from '../drivers/jobgether.js';
+import * as wellfound from '../drivers/wellfound.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -922,5 +923,59 @@ test('jobgether pass: the first pass stores job-site Vacancies with no Cards', a
   A.equal(rows.length, 2);
   A.ok(rows.every((r) => r.source === 'jobgether' && r.board === 'software-development'));
   A.equal(details.length, 2);
+  A.equal(sent.length, 0);
+});
+
+const wfFixture = (name) => readFileSync(new URL(`./fixtures/wellfound-${name}.html`, import.meta.url), 'utf8');
+const wfGet = (log = []) => async (id, url) => {
+  log.push(url);
+  return { status: 200, html: wfFixture('list') };
+};
+
+test('wellfound list: listings of every startup on the page, pages until pageCount or nothing new', async () => {
+  const log = [];
+  const items = await wellfound.list('full-stack-engineer', { get: wfGet(log) });
+  A.equal(items.length, 7);
+  A.equal(items[0].id, '3533228');
+  A.equal(items[0].url, 'https://wellfound.com/jobs/3533228-full-stack-engineer');
+  A.deepEqual(log, ['https://wellfound.com/role/r/full-stack-engineer', 'https://wellfound.com/role/r/full-stack-engineer?page=2']);
+  await A.rejects(wellfound.list('x', { get: async () => ({ status: 429 }) }), /HTTP 429/);
+});
+
+test('wellfound parse: real listing fixture', () => {
+  const { items } = wellfound.parseList(wfFixture('list'));
+  const us = wellfound.parse(items[0].posting);
+  A.equal(us.title, 'Full-stack Engineer');
+  A.equal(us.company, 'Speak');
+  A.equal(us.location, 'Remote (United States)');
+  A.equal(us.date, '2026-08-10');
+  A.equal(us.salary_raw, '$150k – $280k');
+  A.equal(us.apply_form, 'external');
+  A.ok(us.description.length > 200);
+  A.equal(accessibleFromUkraine(us), false);
+  const eu = wellfound.parse(items.find((i) => i.id === '1921597').posting);
+  A.equal(eu.location, 'Remote (Europe, Ireland, Thailand)');
+  A.equal(accessibleFromUkraine(eu), true);
+  A.equal(wellfound.parse({ ...items[0].posting, acceptedRemote: [], locations: [] }).location, 'Remote');
+});
+
+test('wellfound isBanned: a Turnstile challenge page is a ban, the real page is not', () => {
+  A.equal(wellfound.isBanned(wfFixture('challenge')), true);
+  A.equal(wellfound.isBanned(wfFixture('list') + '<script>turnstileLoad = 1</script>'), false);
+  A.equal(wellfound.isJob('x', wfFixture('challenge')), false);
+  A.equal(wellfound.isJob('x', wfFixture('list')), true);
+});
+
+test('wellfound pass: the first pass stores job-site Vacancies with no Cards', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  await runBoards({
+    rows: parseBoards('| wellfound:full-stack-engineer'), app, raw,
+    drivers: { wellfound: { ...wellfound, list: async (slug) => (await wellfound.list(slug, { get: wfGet() })).slice(0, 3) } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  const rows = app.prepare('SELECT source, board FROM jobs').all();
+  A.equal(rows.length, 3);
+  A.ok(rows.every((r) => r.source === 'wellfound' && r.board === 'full-stack-engineer'));
   A.equal(sent.length, 0);
 });
