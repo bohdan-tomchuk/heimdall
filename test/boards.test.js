@@ -12,6 +12,7 @@ import * as site from '../drivers/site.js';
 import * as teamtailor from '../drivers/teamtailor.js';
 import * as workday from '../drivers/workday.js';
 import * as wwr from '../drivers/wwr.js';
+import * as remotive from '../drivers/remotive.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -759,5 +760,48 @@ test('wwr pass: the first pass stores job-site Vacancies with the Publisher from
   A.equal(rows.length, 5);
   A.ok(rows.every((r) => r.source === 'wwr' && r.board === 'full-stack-programming'));
   A.ok(rows.some((r) => r.company === 'Vested, Inc.'));
+  A.equal(sent.length, 0);
+});
+
+const remotiveFeed = () => readFileSync(new URL('./fixtures/remotive-software-dev.json', import.meta.url), 'utf8');
+const remotiveItems = () => remotive.list('software-dev', { get: async () => ({ status: 200, html: remotiveFeed() }) });
+
+test('remotive parse: real JSON fixture', async () => {
+  const items = await remotiveItems();
+  A.equal(items.length, 4);
+  const ai = items.find((i) => i.id === '2091161');
+  const j = remotive.parse(ai.posting, { company: 'ignored' });
+  A.equal(j.title, 'AI Trainer - Video Annotation');
+  A.equal(j.company, 'iMerit Technology');
+  A.equal(j.location, 'Remote (Worldwide)');
+  A.equal(j.date, '2026-10-22');
+  A.equal(j.url, 'https://remotive.com/remote-jobs/artificial-intelligence/ai-trainer-video-annotation-2091161');
+  A.equal(j.apply_form, 'external');
+  A.ok(j.description.length > 200 && !/[<>]|&nbsp;/.test(j.description));
+  await A.rejects(remotive.list('x', { get: async () => ({ status: 429 }) }), /HTTP 429/);
+});
+
+test('remotive accessibleFromUkraine: USA no, Europe and Worldwide yes', async () => {
+  const items = await remotiveItems();
+  const by = (loc) => remotive.parse(items.find((i) => i.posting.candidate_required_location.startsWith(loc)).posting);
+  A.equal(by('USA').location, 'Remote (USA, Canada, USA timezones)');
+  A.equal(accessibleFromUkraine(by('USA')), false);
+  A.equal(accessibleFromUkraine(by('Europe')), true);
+  A.equal(accessibleFromUkraine(by('Worldwide')), true);
+});
+
+test('remotive pass: the first pass stores job-site Vacancies with no Cards', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  const items = await remotiveItems();
+  await runBoards({
+    rows: parseBoards('| remotive:software-dev'), app, raw,
+    drivers: { remotive: { ...remotive, list: async () => items } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  const rows = app.prepare('SELECT company, board, source FROM jobs').all();
+  A.equal(rows.length, 4);
+  A.ok(rows.every((r) => r.source === 'remotive' && r.board === 'software-dev'));
+  A.ok(rows.some((r) => r.company === 'Mitre Media'));
   A.equal(sent.length, 0);
 });

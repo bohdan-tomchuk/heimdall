@@ -30,7 +30,7 @@ export function formText(j) {
   }
 }
 
-const SOURCES = { djinni: 'Djinni', dou: 'DOU', greenhouse: 'Greenhouse', lever: 'Lever', recruitee: 'Recruitee', smartrecruiters: 'SmartRecruiters', workday: 'Workday', wwr: 'We Work Remotely' };
+const SOURCES = { djinni: 'Djinni', dou: 'DOU', greenhouse: 'Greenhouse', lever: 'Lever', recruitee: 'Recruitee', smartrecruiters: 'SmartRecruiters', workday: 'Workday', wwr: 'We Work Remotely', remotive: 'Remotive' };
 
 function english(j) {
   let langs = j.languages;
