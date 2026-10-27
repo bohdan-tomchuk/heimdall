@@ -1,0 +1,446 @@
+{
+ "totalCount": 2,
+ "totalPages": 1,
+ "postings": [
+  {
+   "id": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-Remote",
+   "name": "Vistulo (for a major N. American bank)",
+   "location": {
+    "places": [
+     {
+      "city": "Remote",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Kraków",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 50.06465009999999,
+       "longitude": 19.9449799
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-krakow"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Wrocław",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 51.10929480000001,
+       "longitude": 17.0386019
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-wroclaw"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Poznań",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 52.40567859999999,
+       "longitude": 16.9312766
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-poznan"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Warszawa",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 52.2296756,
+       "longitude": 21.0122287
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-warszawa"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Katowice",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 50.26489189999999,
+       "longitude": 19.0237815
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-katowice"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Gdańsk",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 54.35202520000001,
+       "longitude": 18.6466384
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-gdansk"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Lublin",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 51.2509458,
+       "longitude": 22.5747275
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-lublin"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Łódź",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 51.7592924,
+       "longitude": 19.4558778
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-lodz"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Szczecin",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 53.4285438,
+       "longitude": 14.5528116
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-szczecin"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Rzeszów",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 50.0411867,
+       "longitude": 21.9991196
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-rzeszow"
+     },
+     {
+      "country": {
+       "code": "ROU",
+       "name": "Romania"
+      },
+      "city": "Bucharest",
+      "street": "",
+      "postalCode": "",
+      "geoLocation": {
+       "latitude": 44.4267674,
+       "longitude": 26.1025384
+      },
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-bucharest"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "province": "kuyavian-pomeranian",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-kuyavian-pomeranian",
+      "provinceOnly": true
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "province": "lubusz",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-lubusz",
+      "provinceOnly": true
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "province": "opole",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-opole",
+      "provinceOnly": true
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "province": "podlaskie",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-podlaskie",
+      "provinceOnly": true
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "province": "holy-cross",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-holy-cross",
+      "provinceOnly": true
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "province": "warmian-masurian",
+      "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-warmian-masurian",
+      "provinceOnly": true
+     }
+    ],
+    "fullyRemote": true,
+    "covidTimeRemotely": false,
+    "hybridDesc": "",
+    "type": "remote"
+   },
+   "posted": 1791897616461,
+   "renewed": 1792938016461,
+   "title": "Senior C# Trading Systems Engineer",
+   "technology": ".NET",
+   "category": "backend",
+   "seniority": [
+    "Senior"
+   ],
+   "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote",
+   "regions": [
+    "pl"
+   ],
+   "fullyRemote": false,
+   "salary": {
+    "from": 42000,
+    "to": 47040,
+    "type": "b2b",
+    "currency": "PLN",
+    "period": "Month",
+    "disclosedAt": "VISIBLE",
+    "flexibleUpperBound": false,
+    "containsSalary": "VISIBLE"
+   },
+   "flavors": [
+    "it"
+   ],
+   "topInSearch": false,
+   "highlighted": false,
+   "help4Ua": false,
+   "reference": "OJ4TVWWS",
+   "searchBoost": true,
+   "onlineInterviewAvailable": true,
+   "tiles": {
+    "values": [
+     {
+      "value": ".NET",
+      "type": "requirement"
+     },
+     {
+      "value": "Algorithms",
+      "type": "requirement"
+     },
+     {
+      "value": "Multi-threading",
+      "type": "requirement"
+     },
+     {
+      "value": "Low-latency",
+      "type": "requirement"
+     }
+    ]
+   }
+  },
+  {
+   "id": "full-stack-cloud-engineer-aws-terraform-finanteq-Remote",
+   "name": "FINANTEQ SA",
+   "location": {
+    "places": [
+     {
+      "city": "Remote",
+      "url": "full-stack-cloud-engineer-aws-terraform-finanteq-remote"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Lublin",
+      "street": "Nałęczowska",
+      "postalCode": "16",
+      "geoLocation": {
+       "latitude": 51.254636,
+       "longitude": 22.4948898
+      },
+      "url": "full-stack-cloud-engineer-aws-terraform-finanteq-lublin"
+     }
+    ],
+    "fullyRemote": true,
+    "covidTimeRemotely": false,
+    "hybridDesc": "",
+    "type": "remote"
+   },
+   "posted": 1791151256765,
+   "renewed": 1792706456765,
+   "title": "Full Stack & Cloud Engineer (AWS, Terraform)",
+   "technology": "Python",
+   "category": "fullstack",
+   "seniority": [
+    "Mid"
+   ],
+   "url": "full-stack-cloud-engineer-aws-terraform-finanteq-remote",
+   "regions": [
+    "pl"
+   ],
+   "fullyRemote": false,
+   "salary": {
+    "from": 16296,
+    "to": 20664,
+    "type": "b2b",
+    "currency": "PLN",
+    "period": "Month",
+    "disclosedAt": "VISIBLE",
+    "flexibleUpperBound": false,
+    "containsSalary": "VISIBLE"
+   },
+   "flavors": [
+    "it"
+   ],
+   "topInSearch": false,
+   "highlighted": false,
+   "help4Ua": false,
+   "reference": "3PB7QEFE",
+   "searchBoost": false,
+   "onlineInterviewAvailable": true,
+   "tiles": {
+    "values": [
+     {
+      "value": "Python",
+      "type": "requirement"
+     },
+     {
+      "value": "AWS",
+      "type": "requirement"
+     },
+     {
+      "value": "Terraform",
+      "type": "requirement"
+     },
+     {
+      "value": "Vue.js",
+      "type": "requirement"
+     }
+    ]
+   }
+  },
+  {
+   "id": "full-stack-cloud-engineer-aws-terraform-finanteq-Remote",
+   "name": "FINANTEQ SA",
+   "location": {
+    "places": [
+     {
+      "city": "Remote",
+      "url": "full-stack-cloud-engineer-aws-terraform-finanteq-remote"
+     },
+     {
+      "country": {
+       "code": "POL",
+       "name": "Poland"
+      },
+      "city": "Lublin",
+      "street": "Nałęczowska",
+      "postalCode": "16",
+      "geoLocation": {
+       "latitude": 51.254636,
+       "longitude": 22.4948898
+      },
+      "url": "full-stack-cloud-engineer-aws-terraform-finanteq-lublin"
+     }
+    ],
+    "fullyRemote": true,
+    "covidTimeRemotely": false,
+    "hybridDesc": "",
+    "type": "remote"
+   },
+   "posted": 1791151256765,
+   "renewed": 1792706456765,
+   "title": "Full Stack & Cloud Engineer (AWS, Terraform)",
+   "technology": "Python",
+   "category": "fullstack",
+   "seniority": [
+    "Mid"
+   ],
+   "url": "full-stack-cloud-engineer-aws-terraform-finanteq-remote",
+   "regions": [
+    "pl"
+   ],
+   "fullyRemote": false,
+   "salary": {
+    "from": 16296,
+    "to": 20664,
+    "type": "b2b",
+    "currency": "PLN",
+    "period": "Month",
+    "disclosedAt": "VISIBLE",
+    "flexibleUpperBound": false,
+    "containsSalary": "VISIBLE"
+   },
+   "flavors": [
+    "it"
+   ],
+   "topInSearch": false,
+   "highlighted": false,
+   "help4Ua": false,
+   "reference": "3PB7QEFE",
+   "searchBoost": false,
+   "onlineInterviewAvailable": true,
+   "tiles": {
+    "values": [
+     {
+      "value": "Python",
+      "type": "requirement"
+     },
+     {
+      "value": "AWS",
+      "type": "requirement"
+     },
+     {
+      "value": "Terraform",
+      "type": "requirement"
+     },
+     {
+      "value": "Vue.js",
+      "type": "requirement"
+     }
+    ]
+   }
+  }
+ ]
+}

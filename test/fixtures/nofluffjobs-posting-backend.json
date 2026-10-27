@@ -1,0 +1,431 @@
+{
+ "id": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote",
+ "specs": {
+  "details": {
+   "custom": [],
+   "flexibleHours": true
+  },
+  "help4Ua": false,
+  "dailyTasks": [
+   "Design and implement robust software solutions for FX trading systems using C# .NET.",
+   "Collaborate with other teams to research and implement changes to the trading system.",
+   "Create thorough test cases to ensure software stability and reliability.",
+   "Collaborate with operations teams regarding building new features and improving existing functionality.",
+   "Support production issues, including independently completing root-cause analysis and diagnosis.",
+   "Process business requirements with minimal guidance, derive implementation proposals, and implement them with a team or individually.",
+   "Mentor junior developers."
+  ],
+  "referral": {
+   "allowed": false
+  }
+ },
+ "title": "Senior C# Trading Systems Engineer",
+ "basics": {
+  "category": "backend",
+  "seniority": [
+   "Senior"
+  ],
+  "technology": ".NET"
+ },
+ "company": {
+  "url": "vistulo.com",
+  "name": "Vistulo (for a major N. American bank)",
+  "size": "500 - 999",
+  "video": ""
+ },
+ "details": {
+  "quote": "",
+  "position": "",
+  "description": "<p><span>Want to work on FX electronic trading systems at a top N. American Bank?</span></p><p>This isn’t just another dev role. It’s your chance to engineer the core of global trading.</p><p>We’re talking ultra-low-latency architectures, real-time market data, and speedy electronic trading, all in an environment where milliseconds matter, and billions move. You’ll work on building FX (forex) electronic trading systems.</p><p>If you thrive on complexity, love solving performance challenges under pressure, and want to collaborate directly with traders and product teams at the sharp edge of financial technology, this is your arena.</p><h3><span>The Role at a Glance</span></h3><ul><li>Senior C# .NET Backend Engineer</li><li>Building a trading systems, including high-performance backend services for market data and electronic trading</li><li><span>Fully remote for a top N. American bank (for residents of Poland or Romania)</span></li><li>Part of the core team - this is not a legacy support role or an outsourced B team</li></ul><p><span>This role requires experience building trading systems, and an understanding of financial markets. An ideal candidate will have worked on FX trading systems.</span></p><p>If you enjoy working on <span>low-latency, high-throughput trading systems,</span> join us and build the next generation of high-performance capital markets solutions.</p><h3>Why Join Us?</h3><ul><li>Work on a large-scale, <span>low-latency trading system</span>.</li><li><span>No Legacy:</span> Join an <span>actively developed system.</span> The engineers who built it originally are still on the team.</li><li>Collaborate with a <span>world-class team</span> of developers across North America and Europe.</li><li>Enjoy the stability of a <span>long-term, fully remote role</span> that only a bank can offer.</li></ul><p>A successful candidate will <span>be a very strong programmer with current C# development experience.</span> They must also be curious, open-minded, and desire to learn new things. English proficiency is a must. If you’re fascinated by understanding systems ‘under the hood,’ this role is for you. Successful candidates enjoy geeking out about data structures and debugging application performance issues.</p><p><span>This is a fully remote role for a developer in Poland or Romania</span>. You will be working through a Polish company that will provide the support and administrative assistance to make you successful in the role. We are looking for people to join the team long-term.</p><p><span>Only open to residents of Poland and Romania. Citizens and legal residents with permission to work in Poland or Romania are welcome. </span></p><h3>What we offer</h3><ul><li><span>Work that matters in the financial domain:</span> You’ll be building a high-performance trading system at an established financial institution.</li><li><span>Professional growth:</span> Collaborate with smart, highly capable developers in a supportive and challenging environment.</li><li><span>Direct collaboration: You will work directly with the client team in North America and in Europe.</span></li><li><span>1st-tier work</span>: This is not a technical support or legacy maintenance role. The system is functional and is actively being built and you will take part in updating it. The people who built the system are still part of the team.</li><li><span>Long-term commitment:</span> This is not a fixed-scope or fixed-term outsourcing role; we value people who want to grow and contribute long-term.</li><li><span>Flexibility &amp; remote work: Fully remote position based in Poland or Romania.</span></li><li><span>Competitive Compensation:</span> Top pay and ample time-off options.</li></ul>",
+  "quoteAuthor": ""
+ },
+ "benefits": {
+  "benefits": [
+   "International projects"
+  ],
+  "equipment": {
+   "computer": "",
+   "monitors": "",
+   "operatingSystems": {
+    "lin": false,
+    "mac": false,
+    "win": false
+   }
+  },
+  "officePerks": []
+ },
+ "location": {
+  "places": [
+   {
+    "city": "Remote",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Kraków",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 50.06465009999999,
+     "longitude": 19.9449799
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-krakow"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Wrocław",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 51.10929480000001,
+     "longitude": 17.0386019
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-wroclaw"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Poznań",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 52.40567859999999,
+     "longitude": 16.9312766
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-poznan"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Warszawa",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 52.2296756,
+     "longitude": 21.0122287
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-warszawa"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Katowice",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 50.26489189999999,
+     "longitude": 19.0237815
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-katowice"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Gdańsk",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 54.35202520000001,
+     "longitude": 18.6466384
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-gdansk"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Lublin",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 51.2509458,
+     "longitude": 22.5747275
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-lublin"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Łódź",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 51.7592924,
+     "longitude": 19.4558778
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-lodz"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Szczecin",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 53.4285438,
+     "longitude": 14.5528116
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-szczecin"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Rzeszów",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 50.0411867,
+     "longitude": 21.9991196
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-rzeszow"
+   },
+   {
+    "country": {
+     "code": "ROU",
+     "name": "Romania"
+    },
+    "city": "Bucharest",
+    "street": "",
+    "postalCode": "",
+    "geoLocation": {
+     "latitude": 44.4267674,
+     "longitude": 26.1025384
+    },
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-bucharest"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "province": "kuyavian-pomeranian",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-kuyavian-pomeranian",
+    "provinceOnly": true
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "province": "lubusz",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-lubusz",
+    "provinceOnly": true
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "province": "opole",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-opole",
+    "provinceOnly": true
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "province": "podlaskie",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-podlaskie",
+    "provinceOnly": true
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "province": "holy-cross",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-holy-cross",
+    "provinceOnly": true
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "province": "warmian-masurian",
+    "url": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-warmian-masurian",
+    "provinceOnly": true
+   }
+  ],
+  "remote": 5,
+  "multicityCount": 100,
+  "covidTimeRemotely": false,
+  "remoteFlexible": false,
+  "fieldwork": false,
+  "defaultIndex": 0,
+  "hybridDesc": ""
+ },
+ "defaultUrl": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote",
+ "essentials": {
+  "contract": {
+   "start": "ASAP"
+  },
+  "originalSalary": {
+   "currency": "PLN",
+   "types": {
+    "b2b": {
+     "period": "Hour",
+     "range": [
+      250,
+      280
+     ],
+     "paidHoliday": false
+    }
+   },
+   "disclosedAt": "VISIBLE",
+   "flexibleUpperBound": false,
+   "containsSalary": "VISIBLE"
+  }
+ },
+ "methodology": [
+  {
+   "name": "Unit tests",
+   "values": []
+  },
+  {
+   "name": "Agile management",
+   "values": []
+  },
+  {
+   "name": "Issue tracking tool",
+   "values": [
+    "Jira"
+   ]
+  },
+  {
+   "name": "Code reviews",
+   "values": [
+    "Bitbucket"
+   ]
+  },
+  {
+   "name": "Version control system",
+   "values": [
+    "GIT"
+   ]
+  },
+  {
+   "name": "Build server",
+   "values": [
+    "Jenkins"
+   ]
+  }
+ ],
+ "recruitment": {
+  "languages": [
+   {
+    "code": "en"
+   }
+  ],
+  "processSteps": [
+   "Submit your CV.",
+   "Answer a few written questions and a short programming exercise which you can do at your own pace.",
+   "Participate in a three-stage interview process: Written screen; Technical screen interview; Three technical interviews with future team members",
+   "Successful candidates will need to pass a standard background check."
+  ],
+  "onlineInterviewAvailable": true
+ },
+ "requirements": {
+  "musts": [
+   {
+    "value": "Algorithms",
+    "type": "main"
+   },
+   {
+    "value": "Multi-threading",
+    "type": "other"
+   },
+   {
+    "value": "Low-latency",
+    "type": "main"
+   },
+   {
+    "value": "Trading systems",
+    "type": "main"
+   },
+   {
+    "value": ".NET",
+    "type": "main"
+   },
+   {
+    "value": "C#",
+    "type": "main"
+   }
+  ],
+  "nices": [
+   {
+    "value": "FX Trading systems",
+    "type": "main"
+   },
+   {
+    "value": "Java",
+    "type": "main"
+   },
+   {
+    "value": "Computer Science Degree",
+    "type": "main"
+   }
+  ],
+  "description": "<p></p><h3>Must have</h3><ul><li>7+ years of professional C# .NET development experience, with a \nstrong understanding of programming concepts, including algorithms, \ncomplexity, and multi-threading, and Java’s language capabilities and \nstandard libraries.</li>\n<li>Good knowledge of the data structures: familiarity with the .NET \ncollections library, depth of understanding of the commonly used data \nstructures, and intuition on what to use when.</li>\n<li>Proven experience building backend services for front-office trading systems.</li>\n<li>Deep understanding of front-office workflows and electronic trading platforms (any asset class).</li>\n<li>Built or contributed to the development of an electronic trading system (any asset class).</li>\n<li>Expertise in multi-threading, event-driven systems, and performance tuning.</li>\n<li>Ability to break down complex workflows into maintainable, high-quality solutions.</li>\n<li>Strong communication skills and comfort working in high-stakes, trader-facing environments.</li>\n<li>Knowledge that is required for building low-latency (measured in microseconds) trading systems.</li>\n<li>Familiarity with the FIX protocol.</li>\n<li>Ability to align your work with a 6-hour overlap with US Eastern business hours.</li>\n\n<h3>Nice to have</h3>\n<ul>\n<li>Familiar with Broadway FX.</li>\n<li>Familiar with Java.</li>\n<li>A computer science degree from a top Polish school.</li></ul></ul><p></p>\n\n\n\n\n\n\n\n",
+  "languages": [
+   {
+    "type": "MUST",
+    "code": "en",
+    "level": "B2"
+   }
+  ]
+ },
+ "wizardCopyMetadata": {
+  "clonedFromJobOfferId": "T685WMUM",
+  "sectionToCopiedFromJobOfferId": {}
+ },
+ "posted": 1791897616461,
+ "postedOrRenewedDaysAgo": 2,
+ "expiresAt": "2026-11-12T23:59:59",
+ "status": "PUBLISHED",
+ "postingUrl": "senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote",
+ "metadata": {
+  "sectionLanguages": {
+   "requirements.description": "en",
+   "daily-tasks": "en",
+   "description": "en"
+  }
+ },
+ "regions": [
+  "pl"
+ ],
+ "reference": "OJ4TVWWS",
+ "meta": {
+  "videosInCompanyProfileVisible": true
+ },
+ "version": 36,
+ "seo": {
+  "title": "Senior C# Trading Systems Engineer @ Vistulo (for a major N. American bank)",
+  "description": "Senior C# Trading Systems Engineer @ Vistulo (for a major N. American bank) Fully remote job 250-280 (B2B) PLN / hour"
+ },
+ "applicationStoragePeriod": {
+  "lengthInMonths": 6
+ }
+}

@@ -1,0 +1,176 @@
+{
+ "id": "full-stack-cloud-engineer-aws-terraform-finanteq-remote",
+ "specs": {
+  "details": {
+   "custom": []
+  },
+  "help4Ua": false,
+  "dailyTasks": [
+   "podział obowiązków obejmuje ok. 40% backend developmentu, 40% pracy z infrastrukturą chmurową (AWS/Terraform) oraz 20% prac frontendowych;",
+   "projektowanie, wdrażanie i utrzymanie infrastruktury w środowisku AWS przy wykorzystaniu Terraform;",
+   "dobór odpowiednich usług AWS do wymagań biznesowych i technicznych;",
+   "projektowanie skalowalnych, bezpiecznych i niezawodnych architektur systemowych;",
+   "tworzenie i rozwój aplikacji backendowych oraz API;",
+   "współpraca przy integracji wielu systemów i komponentów;",
+   "udział w podejmowaniu decyzji architektonicznych i technologicznych;",
+   "wspieranie rozwoju nowoczesnych rozwiązań opartych o technologie chmurowe;",
+   "współpraca z międzynarodowymi zespołami w środowisku anglojęzycznym."
+  ],
+  "travelling": "some",
+  "referral": {
+   "allowed": false
+  }
+ },
+ "title": "Full Stack & Cloud Engineer (AWS, Terraform)",
+ "basics": {
+  "category": "fullstack",
+  "seniority": [
+   "Mid"
+  ],
+  "technology": "Python"
+ },
+ "company": {
+  "url": "https://finanteq.com/",
+  "name": "FINANTEQ SA",
+  "size": "50 - 249",
+  "video": ""
+ },
+ "details": {
+  "quote": "",
+  "position": "",
+  "description": "<div><div><p><span>Dołączysz do międzynarodowego zespołu odpowiedzialnego za budowę i rozwój rozwiązań w środowisku AWS. Będziesz uczestniczyć zarówno w projektowaniu architektury, jak i rozwoju aplikacji oraz usług wspierających kluczowe procesy biznesowe.</span></p></div></div><section><div><h3>O FINANTEQ</h3></div><div><p>FINANTEQ to firma specjalizująca się w tworzeniu oprogramowania dla bankowości mobilnej. Zespół, liczący około 170 doświadczonych programistów, testerów i analityków biznesowych, współpracuje z czołowymi instytucjami finansowymi w Polsce oraz za granicą.</p><p>Od 2023 roku FINANTEQ stał się częścią grupy Senacor Technologies AG. Senacor to wiodący dostawca usług doradczych i technologicznych, specjalizujący się w tworzeniu zaawansowanych platform cyfrowych. Grupa działa w branżach takich jak bankowość, ubezpieczenia, motoryzacja oraz sektor publiczny w regionie DACH. Senacor wspiera swoich klientów w zakresie projektowania, planowania i tworzenia oprogramowania, a także w zarządzaniu dużymi programami transformacyjnymi na dużą skalę.</p><div><h3>Mamy dla Ciebie</h3></div><div><ul><li><strong>stawka 97 - 123 PLN/h netto + VAT + do 20% kwartalnego success fee;</strong></li><li>atmosferę otwartości i współpracy;</li><li>a także imprezy firmowe.</li></ul></div></div></section>",
+  "quoteAuthor": ""
+ },
+ "benefits": {
+  "benefits": [],
+  "equipment": {
+   "computer": "",
+   "monitors": "",
+   "operatingSystems": {
+    "lin": false,
+    "mac": false,
+    "win": false
+   }
+  },
+  "officePerks": [],
+  "disableTranslation": false
+ },
+ "location": {
+  "places": [
+   {
+    "city": "Remote",
+    "url": "full-stack-cloud-engineer-aws-terraform-finanteq-remote"
+   },
+   {
+    "country": {
+     "code": "POL",
+     "name": "Poland"
+    },
+    "city": "Lublin",
+    "street": "Nałęczowska",
+    "postalCode": "16",
+    "geoLocation": {
+     "latitude": 51.254636,
+     "longitude": 22.4948898
+    },
+    "url": "full-stack-cloud-engineer-aws-terraform-finanteq-lublin"
+   }
+  ],
+  "remote": 5,
+  "multicityCount": 100,
+  "covidTimeRemotely": false,
+  "remoteFlexible": false,
+  "fieldwork": false,
+  "defaultIndex": 0,
+  "hybridDesc": ""
+ },
+ "defaultUrl": "full-stack-cloud-engineer-aws-terraform-finanteq-remote",
+ "essentials": {
+  "contract": {
+   "start": "ASAP"
+  },
+  "originalSalary": {
+   "currency": "PLN",
+   "types": {
+    "b2b": {
+     "period": "Hour",
+     "range": [
+      97,
+      123
+     ],
+     "paidHoliday": false
+    }
+   },
+   "disclosedAt": "VISIBLE",
+   "flexibleUpperBound": false,
+   "containsSalary": "VISIBLE"
+  }
+ },
+ "methodology": [],
+ "recruitment": {
+  "languages": [],
+  "processSteps": [],
+  "onlineInterviewAvailable": true
+ },
+ "requirements": {
+  "musts": [
+   {
+    "value": "Python",
+    "type": "main"
+   },
+   {
+    "value": "AWS",
+    "type": "main"
+   },
+   {
+    "value": "Terraform",
+    "type": "main"
+   }
+  ],
+  "nices": [
+   {
+    "value": "Vue.js",
+    "type": "main"
+   }
+  ],
+  "description": "<ul><li>min. 5 lat doświadczenia zawodowego w branży IT;</li><li><strong>praktyczne doświadczenie z AWS oraz Terraform;</strong></li><li>doświadczenie w tworzeniu i utrzymaniu infrastruktury chmurowej;</li><li>umiejętność doboru odpowiednich usług AWS do wymagań biznesowych i technicznych;</li><li>znajomość zagadnień sieciowych w środowiskach chmurowych;</li><li><strong>doświadczenie w rozwoju aplikacji backendowych (<span>Python)</span>;</strong></li><li>doświadczenie w projektowaniu architektury aplikacji oraz API;</li><li><span>znajomość mechanizmów bezpieczeństwa aplikacji webowych TLS, CORS, CSRF, XSS;</span></li><li>wykształcenie wyższe kierunkowe (techniczne, informatyczne lub pokrewne);</li><li>bardzo dobra znajomość j.angielskiego oraz j. polskiego;</li><li><b>gotowość do regularnych wyjazdów do Frankfurtu nad Menem <br></b></li></ul><p><b>Mile widziane </b></p><div><div><ul><li><i>podstawowe doświadczenie w technologiach frontendowych (Vue.js).</i></li></ul></div></div>",
+  "languages": [
+   {
+    "type": "MUST",
+    "code": "pl"
+   },
+   {
+    "type": "MUST",
+    "code": "en"
+   }
+  ]
+ },
+ "posted": 1791151256765,
+ "postedOrRenewedDaysAgo": 4,
+ "expiresAt": "2026-11-04T23:59:59",
+ "status": "PUBLISHED",
+ "postingUrl": "full-stack-cloud-engineer-aws-terraform-finanteq-remote",
+ "metadata": {
+  "sectionLanguages": {
+   "description": "pl",
+   "daily-tasks": "pl",
+   "requirements.description": "pl"
+  }
+ },
+ "regions": [
+  "pl"
+ ],
+ "reference": "3PB7QEFE",
+ "meta": {
+  "videosInCompanyProfileVisible": true
+ },
+ "version": 66,
+ "companyUrl": "/company/finanteq-t2lzg1n6",
+ "seo": {
+  "title": "Full Stack & Cloud Engineer (AWS, Terraform) @ FINANTEQ SA",
+  "description": "Full Stack & Cloud Engineer (AWS, Terraform) @ FINANTEQ SA Fully remote job 97-123 (B2B) PLN / hour"
+ },
+ "applicationStoragePeriod": {
+  "lengthInMonths": 6
+ }
+}

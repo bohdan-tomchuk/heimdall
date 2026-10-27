@@ -13,6 +13,7 @@ import * as teamtailor from '../drivers/teamtailor.js';
 import * as workday from '../drivers/workday.js';
 import * as wwr from '../drivers/wwr.js';
 import * as remotive from '../drivers/remotive.js';
+import * as nofluffjobs from '../drivers/nofluffjobs.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -803,5 +804,66 @@ test('remotive pass: the first pass stores job-site Vacancies with no Cards', as
   A.equal(rows.length, 4);
   A.ok(rows.every((r) => r.source === 'remotive' && r.board === 'software-dev'));
   A.ok(rows.some((r) => r.company === 'Mitre Media'));
+  A.equal(sent.length, 0);
+});
+
+const nfjFixture = (name) => readFileSync(new URL(`./fixtures/nofluffjobs-${name}.json`, import.meta.url), 'utf8');
+const nfjGet = (log = []) => async (id, url, init) => {
+  log.push({ url, init });
+  return { status: 200, html: url.includes('/search/') ? nfjFixture('list') : nfjFixture(url.includes('vistulo') ? 'posting-backend' : 'posting-fullstack') };
+};
+const nfjItems = async (slug, log) => nofluffjobs.list(slug, { get: nfjGet(log) });
+const nfjPosting = async (slug) => {
+  const [item] = await nfjItems(slug);
+  return { ...item.posting, detail: await nofluffjobs.detail(slug, item, { get: nfjGet() }) };
+};
+
+test('nofluffjobs list: category and remote in the search body, one item per id', async () => {
+  const log = [];
+  const backend = await nfjItems('backend', log);
+  A.deepEqual(backend.map((i) => i.id), ['senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-Remote']);
+  A.equal(log[0].init.method, 'POST');
+  A.equal(JSON.parse(log[0].init.body).rawSearch, 'category=backend city=remote');
+  const fullstack = await nfjItems('fullstack');
+  A.equal(fullstack.length, 1);
+  A.deepEqual(await nfjItems('frontend'), []);
+  await A.rejects(nofluffjobs.list('x', { get: async () => ({ status: 429 }) }), /HTTP 429/);
+});
+
+test('nofluffjobs parse: real fixture, list entry plus detail', async () => {
+  const j = nofluffjobs.parse(await nfjPosting('backend'));
+  A.equal(j.company, 'Vistulo (for a major N. American bank)');
+  A.equal(j.title, 'Senior C# Trading Systems Engineer');
+  A.equal(j.location, 'Remote (Poland, Romania)');
+  A.equal(j.salary_raw, '42000–47040 PLN B2B/month');
+  A.equal(j.date, '2026-10-13');
+  A.equal(j.url, 'https://nofluffjobs.com/job/senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-remote');
+  A.equal(j.apply_form, 'external');
+  A.ok(j.description.length > 200 && !/[<>]|&nbsp;/.test(j.description));
+});
+
+test('nofluffjobs accessibleFromUkraine: Poland-only remote no, with Ukraine yes', async () => {
+  const posting = await nfjPosting('fullstack');
+  const poland = nofluffjobs.parse(posting);
+  A.match(poland.location, /^Remote \(Poland\)$/);
+  A.equal(accessibleFromUkraine(poland), false);
+  const withUkraine = nofluffjobs.parse({ ...posting, countries: ['Poland', 'Ukraine'] });
+  A.equal(withUkraine.location, 'Remote (Poland, Ukraine)');
+  A.equal(accessibleFromUkraine(withUkraine), true);
+});
+
+test('nofluffjobs pass: the first pass stores job-site Vacancies with no Cards', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  const details = [];
+  await runBoards({
+    rows: parseBoards('| nofluffjobs:backend'), app, raw,
+    drivers: { nofluffjobs: { ...nofluffjobs, list: (slug) => nfjItems(slug), detail: async (slug, item) => { details.push(item.id); return nofluffjobs.detail(slug, item, { get: nfjGet() }); } } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  const rows = app.prepare('SELECT company, board, source FROM jobs').all();
+  A.equal(rows.length, 1);
+  A.deepEqual({ ...rows[0] }, { company: 'Vistulo (for a major N. American bank)', board: 'backend', source: 'nofluffjobs' });
+  A.equal(details.length, 1);
   A.equal(sent.length, 0);
 });
