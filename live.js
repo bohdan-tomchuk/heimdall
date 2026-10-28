@@ -231,7 +231,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const extractLlm = budgeted(common.llm, +(process.env.EXTRACT_PER_PASS || 20)); // vacancy pages read by the LLM, per pass
     for (const platform of new Set(rows.flatMap((r) => r.boards.map((b) => b.platform)))) {
       const drv = await import(`./drivers/${platform}.js`);
-      const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log });
+      // A blocked board fails its own pass; waiting out a ban here would starve Djinni/DOU behind the service timeout.
+      const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log, giveUpAfter: 2 * 60_000 });
       drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }), detail: drv.detail && ((slug, item) => drv.detail(slug, item, { get: net.get, llm: extractLlm })) };
     }
     try {

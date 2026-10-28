@@ -12,6 +12,8 @@ export const boardUrl = (page = 1) => `${API}/search/posting?page=${page}&salary
 export const detailUrl = (url) => `${API}/posting/${encodeURIComponent(url)}`;
 export const postingUrl = (url) => `https://nofluffjobs.com/job/${encodeURIComponent(url)}`;
 export const isBanned = () => false;
+// The API answers 406 to the shared HTML Accept header.
+const JSON_HEADERS = { Accept: 'application/json', 'content-type': 'application/json' };
 export const isJob = (id, body) => body.trimStart().startsWith('{');
 export const isPermanentMiss = () => false;
 
@@ -27,7 +29,7 @@ const trim = (p) => ({
 export async function list(slug, { get }) {
   const items = new Map();
   for (let page = 1, pages = 1; page <= pages; page++) {
-    const r = await get(slug, boardUrl(page), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rawSearch: `category=${slug} city=remote` }) });
+    const r = await get(slug, boardUrl(page), { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ rawSearch: `category=${slug} city=remote` }) });
     if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
     const data = JSON.parse(r.html);
     pages = data.totalPages ?? 1;
@@ -40,7 +42,7 @@ export async function list(slug, { get }) {
 }
 
 export async function detail(slug, { posting }, { get }) {
-  const r = await get(posting.id, detailUrl(posting.url));
+  const r = await get(posting.id, detailUrl(posting.url), { headers: { Accept: 'application/json' } });
   if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
   return JSON.parse(r.html);
 }

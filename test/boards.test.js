@@ -737,7 +737,7 @@ test('wwr parse: real RSS fixture', async () => {
   const j = wwr.parse(vested.posting, { company: 'ignored' });
   A.equal(j.title, 'Senior Software Engineer');
   A.equal(j.company, 'Vested, Inc.');
-  A.equal(j.location, 'Remote');
+  A.equal(j.location, 'Remote (United States of America)'); // region says Anywhere, the country list says US
   A.equal(j.date, '2026-10-26');
   A.equal(j.url, 'https://weworkremotely.com/remote-jobs/vested-inc-senior-software-engineer-1');
   A.equal(j.apply_form, 'external');
@@ -748,6 +748,15 @@ test('wwr parse: real RSS fixture', async () => {
   A.equal(accessibleFromUkraine(wwr.parse(items.find((i) => i.posting.region === 'USA Only').posting)), false);
   A.equal(accessibleFromUkraine(wwr.parse(items.find((i) => i.posting.region === 'EMEA Only').posting)), true);
   await A.rejects(wwr.list('x', { get: async () => ({ status: 403 }) }), /HTTP 403/);
+});
+
+test('wwr parse: the country list overrides an "Anywhere" region', () => {
+  const posting = { id: 'x', title: 'Acme: Dev', link: 'https://x', region: 'Anywhere in the World', description: '' };
+  const us = wwr.parse({ ...posting, country: '🇺🇸 United States of America' });
+  A.equal(us.location, 'Remote (United States of America)');
+  A.equal(accessibleFromUkraine(us), false);
+  A.equal(accessibleFromUkraine(wwr.parse({ ...posting, country: '🇵🇱 Poland, 🇺🇦 Ukraine, and 🇿🇦 South Africa' })), true);
+  A.equal(wwr.parse({ ...posting, country: '' }).location, 'Remote');
 });
 
 test('wwr pass: the first pass stores job-site Vacancies with the Publisher from the posting and sends no Cards', async () => {
@@ -826,6 +835,7 @@ test('nofluffjobs list: category and remote in the search body, one item per id'
   A.deepEqual(backend.map((i) => i.id), ['senior-c-trading-systems-engineer-vistulo-for-a-major-n-american-bank-Remote']);
   A.equal(log[0].init.method, 'POST');
   A.equal(JSON.parse(log[0].init.body).rawSearch, 'category=backend city=remote');
+  A.equal(log[0].init.headers.Accept, 'application/json'); // the shared HTML Accept header gets a 406
   const fullstack = await nfjItems('fullstack');
   A.equal(fullstack.length, 1);
   A.deepEqual(await nfjItems('frontend'), []);

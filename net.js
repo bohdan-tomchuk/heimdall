@@ -1,5 +1,6 @@
 // Polite fetching shared by the historical fetch.js and the live pass: one slot clock, one shared pause,
-// backoff on rate limits / 5xx / network errors, 30-min polling during an IP ban. Never gives up on bans.
+// backoff on rate limits / 5xx / network errors, 30-min polling during an IP ban. Never gives up on bans,
+// unless giveUpAfter (ms) is set: then a request that would wait past it returns its last status (0 if none, 299 for a non-job 200) instead.
 // Source specifics (what is a job page, what is a ban page) come from the driver.
 export const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
@@ -16,7 +17,7 @@ function retryAfterMs(h) {
   return ms > 0 ? Math.min(ms + SEC, 2 * 60 * MIN) : null;
 }
 
-export function createFetcher(drv, { maxRate = 1, log = console.log } = {}) {
+export function createFetcher(drv, { maxRate = 1, log = console.log, giveUpAfter = Infinity } = {}) {
   let rate = maxRate, nextSlot = 0, pausedUntil = 0, lastOkAt = 0, blockStreak = 0, serverStreak = 0;
 
   async function slot() {
@@ -36,8 +37,13 @@ export function createFetcher(drv, { maxRate = 1, log = console.log } = {}) {
 
   // -> { status, url, html }: 200 job page, 404 no job, 299 200-but-not-a-job-page, other = parked (retry later).
   async function get(id, url, init = {}) {
-    let blocks = 0, firstBlockAt = 0;
+    let blocks = 0, firstBlockAt = 0, last = 0;
+    const deadline = Date.now() + giveUpAfter;
     for (;;) {
+      if (Date.now() >= deadline || pausedUntil > deadline) {
+        log(`give up ${url}: blocked or paused past ${Math.round(giveUpAfter / SEC)}s`);
+        return { status: last === 200 ? 299 : last, url };
+      }
       await slot();
       let res, html;
       try {
@@ -47,12 +53,12 @@ export function createFetcher(drv, { maxRate = 1, log = console.log } = {}) {
         pause(30 * SEC, `network error: ${e.cause?.code ?? e.name}`); // offline / DNS / timeout: poll every 30s
         continue;
       }
-      const s = res.status;
+      const s = last = res.status;
 
       // IP ban (driver-specific page). Checking every 30 min until lifted.
       if (drv.isBanned(html)) {
         rate = Math.min(rate, 1);
-        pause(30 * MIN, `IP BANNED: "${html.trim()}"`);
+        pause(30 * MIN, `IP BANNED: "${html.trim().slice(0, 200)}"`);
         continue;
       }
       if (s === 404) return { status: 404, url };

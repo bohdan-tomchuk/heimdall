@@ -14,7 +14,7 @@ export const parseFeed = (xml) => {
   const $ = cheerio.load(xml, { xml: true });
   return $('item').map((_, el) => {
     const text = (sel) => $(el).children(sel).text().trim() || null;
-    return { id: text('guid'), title: text('title'), link: text('link'), region: text('region'), pubDate: text('pubDate'), description: $(el).children('description').text() };
+    return { id: text('guid'), title: text('title'), link: text('link'), region: text('region'), country: text('country'), pubDate: text('pubDate'), description: $(el).children('description').text() };
   }).get();
 };
 
@@ -27,8 +27,13 @@ export async function list(slug, { get }) {
 
 const plain = (html) => blockText(cheerio.load(`<div>${html ?? ''}</div>`).root());
 
-// "Anywhere in the World" is plain Remote; any other region is a restriction that accessibleFromUkraine reads.
-const locationOf = (region) => (!region || /^anywhere\b/i.test(region) ? 'Remote' : `Remote (${region})`);
+// The country list, when given, is the real restriction ("Anywhere in the World" region with country "🇺🇸 United States" is US-only).
+// Otherwise "Anywhere in the World" is plain Remote; any other region is a restriction that accessibleFromUkraine reads.
+const locationOf = (region, country) => {
+  const countries = country?.replace(/\p{Regional_Indicator}/gu, '').replace(/\s+/g, ' ').trim();
+  if (countries) return `Remote (${countries})`;
+  return !region || /^anywhere\b/i.test(region) ? 'Remote' : `Remote (${region})`;
+};
 
 export function parse(posting) {
   const [, company, title] = posting.title.match(/^([^:]+):\s*(.+)$/) ?? [];
@@ -43,7 +48,7 @@ export function parse(posting) {
     salary_raw: null, salary_min: null, salary_max: null, salary_currency: null, salary_usd_min: null, salary_usd_max: null,
     experience_years: exp?.years ?? null, experience_raw: exp?.raw ?? null,
     work_format: 'Тільки віддалено',
-    location: locationOf(posting.region),
+    location: locationOf(posting.region, posting.country),
     apply_form: 'external', apply_url: posting.link,
     skills: req ?? [], requirements_found: req ? 1 : 0, description,
   };
