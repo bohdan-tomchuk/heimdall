@@ -11,7 +11,7 @@ const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
 // Job sites list postings of many companies: their rows carry no company name, the Publisher comes from each posting.
 export const JOB_SITES = new Set(['wwr', 'remotive', 'nofluffjobs', 'jobgether', 'wellfound']);
-export const PLATFORMS = new Set(['ashby', 'greenhouse', 'lever', 'peopleforce', 'recruitee', 'smartrecruiters', 'site', 'teamtailor', 'workday', ...JOB_SITES]);
+export const PLATFORMS = new Set(['ashby', 'greenhouse', 'lever', 'peopleforce', 'recruitee', 'smartrecruiters', 'site', 'teamtailor', 'workable', 'workday', ...JOB_SITES]);
 
 export function parseBoards(text) {
   const rows = [];

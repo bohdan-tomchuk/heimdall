@@ -10,6 +10,7 @@ import * as lever from '../drivers/lever.js';
 import * as peopleforce from '../drivers/peopleforce.js';
 import * as recruitee from '../drivers/recruitee.js';
 import * as smartrecruiters from '../drivers/smartrecruiters.js';
+import * as workable from '../drivers/workable.js';
 import * as site from '../drivers/site.js';
 import * as teamtailor from '../drivers/teamtailor.js';
 import * as workday from '../drivers/workday.js';
@@ -1057,4 +1058,36 @@ test('ashby list reads the board slug, skips unlisted postings, unexpected shape
   await A.rejects(ashby.list('gismart', { get: ok({ error: 'nope' }) }), /unexpected/);
   await A.rejects(ashby.list('gismart', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
   A.deepEqual(parseBoards('Gismart | ashby:gismart')[0].boards, [{ platform: 'ashby', slug: 'gismart' }]);
+});
+
+const workableAccount = () => srFixture('workable-account');
+
+test('workable parse: real account fixture, remote and onsite jobs', () => {
+  const [remote, onsite] = workableAccount().jobs;
+  const j = workable.parse(remote, { company: 'Intellectsoft' });
+  A.equal(j.id, remote.shortcode);
+  A.equal(j.title, remote.title);
+  A.equal(j.url, remote.url);
+  A.equal(j.apply_url, remote.application_url);
+  A.equal(j.date, remote.published_on);
+  A.equal(j.location, 'Ukraine');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.ok(j.description.length > 100);
+  A.doesNotMatch(j.description, /<[a-z]+>/);
+  const o = workable.parse(onsite, { company: 'Intellectsoft' });
+  A.equal(o.location, 'Bengaluru, India');
+  A.equal(o.work_format, null);
+  A.equal(workable.parse({ ...onsite, locations: [] }, { company: 'I' }).location, 'Bengaluru, India');
+});
+
+test('workable list reads the account slug; unexpected shape throws', async () => {
+  const asked = [];
+  const ok = (body) => async (id, url) => { asked.push(url); return { status: 200, html: JSON.stringify(body) }; };
+  const account = workableAccount();
+  const items = await workable.list('intellectsoft', { get: ok(account) });
+  A.equal(asked[0], 'https://apply.workable.com/api/v1/widget/accounts/intellectsoft?details=true');
+  A.deepEqual(items.map((i) => i.id), account.jobs.map((j) => j.shortcode));
+  await A.rejects(workable.list('intellectsoft', { get: ok({ error: 'nope' }) }), /unexpected/);
+  await A.rejects(workable.list('intellectsoft', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
+  A.deepEqual(parseBoards('Intellectsoft | workable:intellectsoft')[0].boards, [{ platform: 'workable', slug: 'intellectsoft' }]);
 });

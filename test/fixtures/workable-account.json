@@ -1,0 +1,65 @@
+{
+ "name": "Intellectsoft",
+ "jobs": [
+  {
+   "title": "Forward Deployed Engineer (IR-537)",
+   "shortcode": "C460B1D215",
+   "code": "IR-537",
+   "employment_type": "Full-time",
+   "telecommuting": true,
+   "department": "IS",
+   "url": "https://apply.workable.com/j/C460B1D215",
+   "shortlink": "https://apply.workable.com/j/C460B1D215",
+   "application_url": "https://apply.workable.com/j/C460B1D215/apply",
+   "published_on": "2026-07-24",
+   "created_at": "2026-07-24",
+   "country": "Ukraine",
+   "city": "",
+   "state": "",
+   "education": "Master's Degree",
+   "experience": "Mid-Senior level",
+   "function": "Information Technology",
+   "industry": "Information Technology and Services",
+   "locations": [
+    {
+     "country": "Ukraine",
+     "countryCode": "UA",
+     "city": "",
+     "region": null,
+     "hidden": false
+    }
+   ],
+   "description": "<p>Intellectsoft is a software development company delivering innovative solutions since 2007. We operate across North America, Latin America, the Nordic region, the UK, and Europe.We specialize in industries like Fintech, Healthcare, EdTech, Construction, Hospitality, and more, partnering with startups, mid-sized businesses, and Fortune 500 companies to drive innovation and scalability. Our clients include Jaguar Motors, Universal Pictures, Harley-Davidson, and many more where our teams are making daily impactTogether, our team delivers solutions that make a difference. Learn more at <a target=\"_blank\" rel=\"nofollow noreferrer noopener\" class=\"external\">www.intellectsoft.net/</a> </p><p><strong>Requirements</strong></p><p></p><ul><li>5+ years of professional software engineering experience, with a strong background in Python, Go, Java, or Node.js.</li><li>Experience working with big data tools, ML/AI pipelines, or data analytics platforms (e.g., Spark, Snowflake, dbt).</li><li>2+ years of customer-facing experience in a technical role (e.g., Solutions Engineering, Technical Consulting, or Integration Architecture).</li><li>Deep understanding of system design, API integration patterns (REST, GraphQL, gRPC), and microservices architecture.</li><li>Hands-on experience with modern cloud platforms (AWS, GCP, or Azure), containerization (Docker, Kubernetes), and CI/CD pipelines.</li><li>Exceptional ability to translate complex, ambiguous business requirements into robust, scalable technical architectures.</li><li>Strong database proficiency (both SQL and NoSQL) and experience optimizing data pipelines or storage solutions.</li><li>Excellent communication and presentation skills in English (C1 level is a must), with the ability to confidently present technical solutions to both developers and C-level executives.</li></ul><p><br><strong>Nice to have skills:</strong></p><ul><li>A bachelor’s or master’s degree in Computer Science, Engineering, or a related technical field.</li><li>Background in FinTech or Healthcare domain.</li><li>Experience with Infrastructure as Code (IaC) tools like Terraform.</li></ul><p></p><p><strong>Responsibilities:</strong></p><ul><li>Lead Client-Side Implementations: Own the end-to-end integration and deployment of the client's software solutions within their target environments, writing custom integration layers, APIs, and wrappers.</li><li>Architect Tailored Solutions: Design and build custom features, data pipelines, and platform extensions that directly address the client’s unique business workflows and technical constraints.</li><li>Act as an On-Site/On-Line Consultant: Collaborate directly with the client's internal engineering and business teams to scope technical requirements, troubleshoot complex system bottlenecks, and align on technical roadmaps.</li><li>Bridge Client and Development Teams: Translate the client’s business pain points into clear, actionable technical specifications for your core development team, ensuring seamless delivery.</li><li>Deploy &amp; Infrastructure Management: Navigate complex enterprise infrastructure, cloud environments (AWS, GCP, Azure), and hybrid systems to ensure stable, secure, and compliant software rollouts.</li><li>Rapid Prototyping: Build and deploy high-quality Proof of Concepts (PoCs) and MVPs to quickly validate technical approaches and demonstrate value to the client’s stakeholders.</li><li>Maintain Quality &amp; Performance: Define performance budgets, set up monitoring, and establish error-tracking systems to ensure high availability, scalability, and security of the delivered solutions.</li><li>Mentorship &amp; Knowledge Sharing: Conduct code reviews, document system architectures, and onboard the client’s internal teams to ensure a smooth hand-off of the implemented systems.</li></ul><p><strong>Benefits</strong></p><p></p><ul><li>Awesome projects with an impact</li><li>Udemy courses of your choice</li><li>Team-buildings, events, marathons &amp; charity activities to connect and recharge</li><li>Workshops, trainings, expert knowledge-sharing that keep you growing</li><li>Clear career path </li><li>Absence days for work-life balance</li><li>Flexible hours &amp; work setup - work from anywhere and organize your day your way</li></ul>"
+  },
+  {
+   "title": "Machine Learning Engineer / Researcher (IR-556)",
+   "shortcode": "392CA1AA02",
+   "code": "IR-556",
+   "employment_type": "Full-time",
+   "telecommuting": false,
+   "department": "ZSC",
+   "url": "https://apply.workable.com/j/392CA1AA02",
+   "shortlink": "https://apply.workable.com/j/392CA1AA02",
+   "application_url": "https://apply.workable.com/j/392CA1AA02/apply",
+   "published_on": "2026-10-27",
+   "created_at": "2026-10-27",
+   "country": "India",
+   "city": "Bengaluru",
+   "state": "Karnataka",
+   "education": "Bachelor's Degree",
+   "experience": "Mid-Senior level",
+   "function": "Information Technology",
+   "industry": "Information Technology and Services",
+   "locations": [
+    {
+     "country": "India",
+     "countryCode": "IN",
+     "city": "Bengaluru",
+     "region": "Karnataka",
+     "hidden": false
+    }
+   ],
+   "description": "<p>Intellectsoft is a software development company delivering innovative solutions since 2007. We operate across North America, Latin America, the Nordic region, the UK, and Europe. We specialize in industries like Fintech, Healthcare, EdTech, Construction, Hospitality, and more, partnering with startups, mid-sized businesses, and Fortune 500 companies to drive innovation and scalability. Our clients include Jaguar Motors, Universal Pictures, Harley-Davidson, and many more where our teams are making daily impactTogether, our team delivers solutions that make a difference.&nbsp;Learn more at&nbsp;<a href=\"http://www.intellectsoft.net/\" target=\"_blank\" rel=\"nofollow noreferrer noopener\" class=\"external\">www.intellectsoft.net</a></p><p>Our client is a management consulting and technology firm focused on transforming global healthcare and diverse industries through data-driven strategies, cutting-edge analytics, and advanced AI solutions. This role sits within a focused research initiative dedicated to adapting small language models (SLMs) to specialized, high-value domain applications.</p><p><strong>Requirements</strong></p><ul><li>Experience: 3+ years in Machine Learning Engineering or Applied ML, with hands-on experience fine-tuning transformer-based language models.</li><li>Core Tech Stack: Advanced Python and PyTorch proficiency.</li><li>Frameworks &amp; Ecosystem: Deep fluency in the Hugging Face ecosystem, including Transformers, PEFT, Datasets, Accelerate, and TRL.</li><li>Fine-Tuning Expertise: Practical command of SFT with LoRA/QLoRA, alongside the judgment to reason about CPT and RL/preference methods.</li><li>Model Selection: Strong understanding of base model architectures, tokenizer design, pre-training data distributions, licensing, and context window requirements.</li><li>Data Engineering for ML: Proven experience building training pipelines (curation, cleaning, synthetic data generation, and formatting).</li><li>Evaluation &amp; Serving: Ability to design executable correctness evaluations, paired with hands-on experience serving and quantizing models using at least one modern inference framework.</li><li>Research Fluency: Comfort reading recent ML research papers and translating state-of-the-art methods into working code.</li></ul><p></p><p><strong>Nice to have</strong></p><ul><li>Hands-on experience with Continued Pre-Training (CPT) on large domain corpora.</li><li>Experience with Reinforcement Learning / preference optimization for LLMs (reward modeling, DPO, GRPO, or verifiable-reward setups).</li><li>Experience with structured-output generation, code generation (e.g., SQL/DDL), or domain classification fine-tuning.</li><li>Familiarity with distributed training frameworks (DeepSpeed, FSDP).</li><li>Knowledge distillation experience transferring capabilities from large teacher models to small student models.</li><li>Experience with on-device or edge deployment.</li><li>Active open-source contributions to machine learning tooling, libraries, or published models.</li></ul><h3>Responsibilities</h3><ul><li>Own the Model Adaptation Lifecycle: Drive end-to-end adaptation of SLMs to specialized domain tasks, choosing the right base models, training strategies, and architectures.</li><li>Apply Efficient Fine-Tuning: Implement parameter-efficient fine-tuning (PEFT) methods with a mathematically grounded understanding of low-rank adaptation (LoRA, QLoRA, rank selection, parameterization, scaling, and accuracy–efficiency trade-offs).</li><li>Select Strategy per Task: Determine and sequence optimal adaptation strategies - including Continued Pre-Training (CPT), Supervised Fine-Tuning (SFT), and RL/preference tuning (DPO, GRPO, RLHF).</li><li>Curate &amp; Synthesize Data: Clean, curate, format, and generate high-quality datasets, including synthetic data generation when domain data is scarce.</li><li>Design Functional Evaluations: Build task-specific benchmarks grounded in functional, executable correctness rather than loss curves or perplexity alone, maintaining regression tracking across versions.</li><li>Leverage Knowledge Transfer: Use larger models as teachers to transfer capabilities to SLMs via distillation, structured pruning, and quantization.</li><li>Deploy &amp; Optimize Serving: Stand up and optimize inference infrastructure across GPU, CPU, and edge targets using frameworks such as vLLM, TGI, Ollama, llama.cpp, or TensorRT-LLM.</li><li>Pipeline Reproducibility &amp; Research Execution: Break target tasks into milestones with clear criteria, maintaining reproducible pipelines with data/config versioning, checkpointing, and experiment tracking.</li><li>Translate recent literature into reproducible experiments.</li></ul><p><strong>Benefits</strong></p><ul><li>Employment-based cooperation</li><li>Comprehensive insurance for you and your family (health, life, and accident)</li><li>Paid PTO policy (vacation, sick leaves, and public holidays)</li><li>Tech equipment provided</li><li>Udemy courses, workshops, trainings &amp; expert knowledge-sharing</li><li>Flexible hours &amp; work setup</li></ul>"
+  }
+ ]
+}
