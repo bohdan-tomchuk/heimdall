@@ -1,0 +1,36 @@
+[
+ {
+  "id": 249031,
+  "title": "Software Engineer (Windows)",
+  "department": {
+   "id": 178087,
+   "name": "Engineering"
+  },
+  "division": null,
+  "work_type": null,
+  "location": {
+   "id": 103354,
+   "name": "Ukraine"
+  },
+  "vacancy_url": "https://skylum.peopleforce.io/careers/v/249031-software-engineer-windows?source=dou",
+  "apply_url": "https://skylum.peopleforce.io/careers/v/249031-software-engineer-windows/a/new?source=dou",
+  "created_at": 1793361377000
+ },
+ {
+  "id": 238103,
+  "title": "Join us",
+  "department": {
+   "id": 178089,
+   "name": "Operations"
+  },
+  "division": null,
+  "work_type": null,
+  "location": {
+   "id": 103011,
+   "name": "Kyiv / Ukraine"
+  },
+  "vacancy_url": "https://skylum.peopleforce.io/careers/v/238103-join-us?source=dou",
+  "apply_url": "https://skylum.peopleforce.io/careers/v/238103-join-us/a/new?source=dou",
+  "created_at": 1789472842000
+ }
+]

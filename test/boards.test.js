@@ -6,6 +6,7 @@ import { parseBoards, runBoards } from '../boards.js';
 import { accessibleFromUkraine } from '../classifier.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
+import * as peopleforce from '../drivers/peopleforce.js';
 import * as recruitee from '../drivers/recruitee.js';
 import * as smartrecruiters from '../drivers/smartrecruiters.js';
 import * as site from '../drivers/site.js';
@@ -988,4 +989,39 @@ test('wellfound pass: the first pass stores job-site Vacancies with no Cards', a
   A.equal(rows.length, 3);
   A.ok(rows.every((r) => r.source === 'wellfound' && r.board === 'full-stack-engineer'));
   A.equal(sent.length, 0);
+});
+
+const pfList = () => srFixture('peopleforce-list');
+const pfVacancy = () => srFixture('peopleforce-vacancy');
+
+test('peopleforce parse: real list entry plus detail fixtures', () => {
+  const detail = pfVacancy();
+  const entry = pfList().find((p) => p.id === detail.id);
+  const j = peopleforce.parse({ ...entry, detail }, { company: 'Skylum' });
+  A.equal(j.id, String(detail.id));
+  A.equal(j.title, detail.title);
+  A.equal(j.url, 'https://skylum.peopleforce.io/careers/v/249031-software-engineer-windows');
+  A.equal(j.apply_url, entry.apply_url);
+  A.equal(j.date, new Date(entry.created_at).toISOString().slice(0, 10));
+  A.equal(j.location, 'Ukraine');
+  A.equal(j.work_format, null);
+  A.match(j.description, /Luminar for desktop/);
+  A.doesNotMatch(j.description, /<[a-z]+>/);
+  A.equal(peopleforce.parse({ ...entry, work_type: 'Remote', detail }, { company: 'S' }).work_format, 'Тільки віддалено');
+});
+
+test('peopleforce list reads the subdomain; unexpected shape throws; detail asks the vacancy json', async () => {
+  const asked = [];
+  const ok = (body) => async (id, url) => { asked.push(url); return { status: 200, html: JSON.stringify(body) }; };
+  const items = await peopleforce.list('skylum', { get: ok(pfList()) });
+  A.equal(asked[0], 'https://skylum.peopleforce.io/careers.json');
+  A.equal(items.length, pfList().length);
+  A.equal(items[0].url.includes('?'), false);
+  await A.rejects(peopleforce.list('skylum', { get: ok({ error: 'nope' }) }), /unexpected/);
+  await A.rejects(peopleforce.list('skylum', { get: ok([{ foo: 1 }]) }), /unexpected/);
+  await A.rejects(peopleforce.list('skylum', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
+  const d = await peopleforce.detail('skylum', items[0], { get: ok(pfVacancy()) });
+  A.equal(asked.at(-1), 'https://skylum.peopleforce.io/careers/v/249031.json');
+  A.equal(d.id, 249031);
+  A.deepEqual(parseBoards('Skylum | peopleforce:skylum')[0].boards, [{ platform: 'peopleforce', slug: 'skylum' }]);
 });
