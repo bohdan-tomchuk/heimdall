@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { parseBoards, runBoards } from '../boards.js';
 import { accessibleFromUkraine } from '../classifier.js';
+import * as ashby from '../drivers/ashby.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
 import * as peopleforce from '../drivers/peopleforce.js';
@@ -1024,4 +1025,36 @@ test('peopleforce list reads the subdomain; unexpected shape throws; detail asks
   A.equal(asked.at(-1), 'https://skylum.peopleforce.io/careers/v/249031.json');
   A.equal(d.id, 249031);
   A.deepEqual(parseBoards('Skylum | peopleforce:skylum')[0].boards, [{ platform: 'peopleforce', slug: 'skylum' }]);
+});
+
+const ashbyBoard = () => srFixture('ashby-board');
+
+test('ashby parse: real board fixture, remote and onsite postings', () => {
+  const [remote, onsite] = ashbyBoard().jobs;
+  const j = ashby.parse(remote, { company: 'Gismart' });
+  A.equal(j.id, remote.id);
+  A.equal(j.title, remote.title);
+  A.equal(j.url, remote.jobUrl);
+  A.equal(j.apply_url, remote.applyUrl);
+  A.equal(j.date, remote.publishedAt.slice(0, 10));
+  A.equal(j.location, 'Kyiv; Remote (Ukraine)');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.ok(j.description.length > 100);
+  A.doesNotMatch(j.description, /<[a-z]+>/);
+  const o = ashby.parse(onsite, { company: 'Gismart' });
+  A.equal(o.location, 'Warsaw');
+  A.equal(o.work_format, null);
+});
+
+test('ashby list reads the board slug, skips unlisted postings, unexpected shape throws', async () => {
+  const asked = [];
+  const ok = (body) => async (id, url) => { asked.push(url); return { status: 200, html: JSON.stringify(body) }; };
+  const board = ashbyBoard();
+  const unlisted = { ...board.jobs[0], id: 'hidden', isListed: false };
+  const items = await ashby.list('gismart', { get: ok({ jobs: [...board.jobs, unlisted] }) });
+  A.equal(asked[0], 'https://api.ashbyhq.com/posting-api/job-board/gismart');
+  A.deepEqual(items.map((i) => i.id), board.jobs.map((j) => j.id));
+  await A.rejects(ashby.list('gismart', { get: ok({ error: 'nope' }) }), /unexpected/);
+  await A.rejects(ashby.list('gismart', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
+  A.deepEqual(parseBoards('Gismart | ashby:gismart')[0].boards, [{ platform: 'ashby', slug: 'gismart' }]);
 });

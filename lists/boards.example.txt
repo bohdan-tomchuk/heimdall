@@ -1,5 +1,6 @@
 # Company | platform:slug [platform:slug ...]
 N-iX | greenhouse:nix
+Gismart | ashby:gismart
 Ajax Systems | lever:ajax
 Brainstack | recruitee:brainstack
 Playtech | smartrecruiters:playtech
