@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseBoards, runBoards } from '../boards.js';
 import { accessibleFromUkraine } from '../classifier.js';
 import * as ashby from '../drivers/ashby.js';
+import * as bamboohr from '../drivers/bamboohr.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
 import * as peopleforce from '../drivers/peopleforce.js';
@@ -1090,4 +1091,41 @@ test('workable list reads the account slug; unexpected shape throws', async () =
   await A.rejects(workable.list('intellectsoft', { get: ok({ error: 'nope' }) }), /unexpected/);
   await A.rejects(workable.list('intellectsoft', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
   A.deepEqual(parseBoards('Intellectsoft | workable:intellectsoft')[0].boards, [{ platform: 'workable', slug: 'intellectsoft' }]);
+});
+
+const bambooList = () => srFixture('bamboohr-list');
+const bambooDetail = () => srFixture('bamboohr-detail').result.jobOpening;
+
+test('bamboohr parse: real list entry plus detail fixtures', () => {
+  const entry = bambooList().result.find((r) => r.id === '242');
+  const detail = bambooDetail();
+  const j = bamboohr.parse({ ...entry, url: 'https://spalah.bamboohr.com/careers/242', detail }, { company: 'Spalah' });
+  A.equal(j.id, '242');
+  A.equal(j.title, 'Product Manager, AppLab');
+  A.equal(j.url, 'https://spalah.bamboohr.com/careers/242');
+  A.equal(j.apply_url, j.url);
+  A.equal(j.date, detail.datePosted);
+  A.equal(j.location, 'Kyiv, Lviv, Lissabon, Ukraine');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.ok(j.description.length > 100);
+  A.doesNotMatch(j.description, /<[a-z]+>/);
+  const onsite = bamboohr.parse({ ...entry, detail: { ...detail, locationType: '0' } }, { company: 'S' });
+  A.equal(onsite.work_format, null);
+  A.equal(bamboohr.parse({ ...entry, isRemote: true, detail: { ...detail, locationType: '0' } }, { company: 'S' }).work_format, 'Тільки віддалено');
+  A.equal(bamboohr.parse({ ...bambooList().result[0], detail: { ...detail, atsLocation: {}, location: {} } }, { company: 'S' }).location, null);
+});
+
+test('bamboohr list reads the subdomain; unexpected shape throws; detail asks the opening json', async () => {
+  const asked = [];
+  const ok = (body) => async (id, url) => { asked.push(url); return { status: 200, html: JSON.stringify(body) }; };
+  const items = await bamboohr.list('spalah', { get: ok(bambooList()) });
+  A.equal(asked[0], 'https://spalah.bamboohr.com/careers/list');
+  A.deepEqual(items.map((i) => i.id), ['180', '223', '242']);
+  await A.rejects(bamboohr.list('spalah', { get: ok({ error: 'nope' }) }), /unexpected/);
+  await A.rejects(bamboohr.list('spalah', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
+  const d = await bamboohr.detail('spalah', items[2], { get: ok(srFixture('bamboohr-detail')) });
+  A.equal(asked.at(-1), 'https://spalah.bamboohr.com/careers/242/detail');
+  A.equal(d.jobOpeningName, 'Product Manager, AppLab');
+  await A.rejects(bamboohr.detail('spalah', items[2], { get: ok({ result: {} }) }), /unexpected/);
+  A.deepEqual(parseBoards('Spalah | bamboohr:spalah')[0].boards, [{ platform: 'bamboohr', slug: 'spalah' }]);
 });
