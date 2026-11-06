@@ -21,6 +21,7 @@ import * as remotive from '../drivers/remotive.js';
 import * as nofluffjobs from '../drivers/nofluffjobs.js';
 import * as jobgether from '../drivers/jobgether.js';
 import * as wellfound from '../drivers/wellfound.js';
+import * as linkedin from '../drivers/linkedin.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -1169,4 +1170,108 @@ test('breezy list reads the subdomain json; detail needs a JobPosting', async ()
   await A.rejects(breezy.detail('betterme', items[2], { get: ok('<html></html>') }), /no JobPosting/);
   A.deepEqual(breezy.parseOffer('<div class="description"><p>Node.js</p></div>'), { description: '<p>Node.js</p>' });
   A.deepEqual(parseBoards('BetterMe | breezy:betterme')[0].boards, [{ platform: 'breezy', slug: 'betterme' }]);
+});
+
+const liFixture = (name) => readFileSync(new URL(`./fixtures/linkedin-${name}.html`, import.meta.url), 'utf8');
+const UA_SLUG = 'keywords=Node.js&geoId=102264497';
+const REMOTE_SLUG = 'keywords=Node.js&geoId=91000007&f_WT=2';
+const liGet = (name, log = []) => async (id, url) => {
+  log.push(url);
+  return { status: 200, html: log.length === 1 ? liFixture(name) : '' };
+};
+
+test('linkedin board list: a query-string slug is accepted, f_TPR is refused with the line number', () => {
+  A.deepEqual(parseBoards('| linkedin:keywords=Node.js&geoId=102264497').flatMap((r) => r.boards), [{ platform: 'linkedin', slug: 'keywords=Node.js&geoId=102264497' }]);
+  A.throws(() => parseBoards('# c\n| linkedin:keywords=Node.js&f_TPR=r86400'), /line 2.*f_TPR/);
+});
+
+test('linkedin list: ten cards with id, title, Publisher, date and a canonical url', async () => {
+  const log = [];
+  const items = await linkedin.list(UA_SLUG, { get: liGet('search-ukraine', log) });
+  A.equal(items.length, 10);
+  A.deepEqual(items[0].posting, {
+    id: '4326255902', url: 'https://www.linkedin.com/jobs/view/4326255902', title: 'Senior Backend Engineer',
+    company: 'ClickUp', location: 'Ukraine', date: '2026-10-29',
+  });
+  A.deepEqual(log, [
+    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${UA_SLUG}&start=0`,
+    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${UA_SLUG}&start=10`,
+  ]);
+  await A.rejects(linkedin.list('x', { get: async () => ({ status: 429 }) }), /HTTP 429/);
+});
+
+test('linkedin list: walks at most 5 pages; a 400 on a deep start ends the walk', async () => {
+  const log = [];
+  const get = async (id, url) => { log.push(url); return { status: 200, html: liFixture('search-ukraine').replace(/jobPosting:(\d+)/g, `jobPosting:$1${log.length}`) }; };
+  A.equal((await linkedin.list(UA_SLUG, { get })).length, 50);
+  A.equal(log.length, 5);
+  let n = 0;
+  const items = await linkedin.list(UA_SLUG, { get: async () => (n++ ? { status: 400 } : { status: 200, html: liFixture('search-ukraine') }) });
+  A.equal(items.length, 10);
+});
+
+test('linkedin list: tracking parameters and badges do not change the stored posting', () => {
+  const a = linkedin.parseList(liFixture('search-ukraine'))[0].posting;
+  const html = liFixture('search-ukraine').replaceAll('refId=6uuWUuUiD8WZgRTMOnFIYA', 'refId=other').replaceAll('data-tracking-id="+R7ayyul5XgpSw1jI21s1w=="', 'data-tracking-id="zzz"')
+    .replace('class="base-search-card__metadata"', 'class="base-search-card__metadata"><span class="job-posting-benefits">Actively Hiring</span><div');
+  A.deepEqual(linkedin.parseList(html)[0].posting, a);
+});
+
+test('linkedin list: with f_WT=2 the card place is the remote region; places outside Ukraine are dropped', async () => {
+  const items = await linkedin.list(REMOTE_SLUG, { get: liGet('search-emea-remote') });
+  const places = items.map((i) => i.posting.location);
+  A.ok(!places.some((p) => /Berlin/.test(p)));
+  A.ok(places.includes('Remote (Lviv, Lviv, Ukraine)'));
+  const plain = linkedin.parseList(liFixture('search-emea-remote'), 'keywords=x');
+  A.ok(plain.some((i) => i.posting.location === 'Berlin, Germany'));
+});
+
+test('linkedin detail: description, criteria dictionary, applicants text', async () => {
+  const d = await linkedin.detail(UA_SLUG, { id: '1' }, { get: async () => ({ status: 200, html: liFixture('posting-open') }) });
+  A.ok(d.description.length > 200);
+  A.equal(d.criteria['Employment type'], 'Full-time');
+  A.equal(d.criteria['Seniority level'], 'Not Applicable');
+  A.equal(d.applicants, 'Over 200 applicants');
+  await A.rejects(linkedin.detail(UA_SLUG, { id: '1' }, { get: async () => ({ status: 404 }) }), /HTTP 404/);
+});
+
+test('linkedin parse: Publisher, exact date, LinkedIn apply form, no grade from the criteria', async () => {
+  const posting = linkedin.parseList(liFixture('search-ukraine'))[0].posting;
+  const detail = linkedin.parseDetail(liFixture('posting-open'));
+  const j = linkedin.parse({ ...posting, detail });
+  A.equal(j.company, 'ClickUp');
+  A.equal(j.date, '2026-10-29');
+  A.equal(j.apply_form, 'linkedin');
+  A.equal(j.apply_url, 'https://www.linkedin.com/jobs/view/4326255902');
+  A.equal(j.grade, undefined);
+});
+
+test('linkedin isJob / isBanned: a 200 challenge page is a ban, real pages are not', () => {
+  const challenge = liFixture('429-challenge');
+  A.equal(linkedin.isBanned(challenge), true);
+  A.equal(linkedin.isJob('x', challenge), false);
+  for (const name of ['search-ukraine', 'posting-open', 'posting-closed']) {
+    A.equal(linkedin.isJob('x', liFixture(name)), true);
+    A.equal(linkedin.isBanned(liFixture(name)), false);
+  }
+});
+
+test('linkedin pass: the same id in two slugs is one Vacancy, the next pass adds no Revision', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const run = () => runBoards({
+    rows: parseBoards(`| linkedin:${UA_SLUG} linkedin:keywords=Other&geoId=102264497`), app, raw,
+    drivers: { linkedin: { ...linkedin, list: async (slug) => (await linkedin.list(slug, { get: liGet('search-ukraine') })).slice(0, 3), detail: async () => linkedin.parseDetail(liFixture('posting-open')) } },
+    send: async () => ({ message_id: 1 }), edit: async () => {}, log: () => {},
+  });
+  await run();
+  A.equal(app.prepare('SELECT count(*) n FROM jobs').get().n, 3);
+  const revisions = () => raw.prepare('SELECT count(*) n FROM raw').get().n;
+  const before = revisions();
+  await run();
+  A.equal(app.prepare('SELECT count(*) n FROM jobs').get().n, 3);
+  A.equal(revisions(), before);
+});
+
+test('classifier: a bare EEA region is open to Ukraine', () => {
+  A.equal(accessibleFromUkraine({ location: 'Remote (EEA)' }), true);
 });

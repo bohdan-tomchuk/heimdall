@@ -61,7 +61,7 @@ export const inBoardSegment = (j) => ['high', 'medium'].includes(j.stack_tier) &
 export const UKRAINE = /ukrain|україн|\b(kyiv|kiev|lviv|kharkiv|dnipro|odesa|odessa)\b|київ|львів|харків|дніпро|одес/i;
 export const REMOTE = /remote|віддален|work from home|anywhere|distributed/i;
 const ON_SITE = /on-?site|hybrid|in-?office|гібрид/i;
-const BROAD_REGION = /worldwide|global|anywhere|europe|\beu\b|emea|\bcet\b|\beet\b|\bcee\b|\butc\b|\bgmt\b/i;
+const BROAD_REGION = /worldwide|global|anywhere|europe|\beu\b|emea|\beea\b|\bcet\b|\beet\b|\bcee\b|\butc\b|\bgmt\b/i;
 export const FILLER = /remote(ly)?|віддален\w*|work from home|distributed|fully|full-?time|only|[^\p{L}\p{N}]+/giu;
 
 // Can the Owner take this posting from Ukraine? Unclear or empty locations count as yes (a missed fit costs more than a spare Card).

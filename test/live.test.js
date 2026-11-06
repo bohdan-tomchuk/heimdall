@@ -112,6 +112,14 @@ test('card shows form type, external link', () => {
   A.doesNotMatch(renderCard({ ...j, apply_form: 'djinni' }), /форма подачі<\/a>/);
 });
 
+test('card for a LinkedIn Vacancy: login hint, source name, no form link', () => {
+  const j = { title: 'T', company: 'X', salary_min: null, salary_max: null, url: 'https://www.linkedin.com/jobs/view/1', source: 'linkedin', apply_form: 'linkedin', apply_url: 'https://www.linkedin.com/jobs/view/1' };
+  const card = renderCard(j);
+  A.match(card, /Форма: LinkedIn — увійди в акаунт, не забудь CV/);
+  A.match(card, /Вакансія на LinkedIn/);
+  A.doesNotMatch(card, /форма подачі<\/a>/);
+});
+
 test('dou feed parse', () => {
   A.deepEqual(dou.parseFeed('<item><link>https://jobs.dou.ua/companies/acme/vacancies/312345/?utm_source=jobsrss</link></item><link>https://jobs.dou.ua/vacancies/</link>'),
     [{ id: 312345, url: 'https://jobs.dou.ua/companies/acme/vacancies/312345/' }]);

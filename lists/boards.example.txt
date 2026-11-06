@@ -25,3 +25,4 @@ Redtag | site:html:www.redtag.pro/careers@/vacancies/
 
 # Job sites: no company name
 | wwr:full-stack-programming wwr:back-end-programming remotive:software-dev nofluffjobs:fullstack nofluffjobs:backend nofluffjobs:frontend jobgether:software-development wellfound:full-stack-engineer wellfound:software-engineer wellfound:backend-engineer wellfound:frontend-engineer
+| linkedin:keywords=Node.js&geoId=102264497&sortBy=DD linkedin:keywords=Node.js&geoId=91000007&f_WT=2&sortBy=DD

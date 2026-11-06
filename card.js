@@ -25,12 +25,13 @@ export function formText(j) {
   switch (j.apply_form) {
     case 'djinni': return `Форма: Djinni — ${cv}`;
     case 'dou_internal': return `Форма: DOU — ${cv}`;
+    case 'linkedin': return 'Форма: LinkedIn — увійди в акаунт, не забудь CV';
     case 'external': return `Форма: зовнішня — ${cv}`;
     default: return 'Форми немає — вакансія закрита';
   }
 }
 
-const SOURCES = { djinni: 'Djinni', dou: 'DOU', ashby: 'Ashby', bamboohr: 'BambooHR', breezy: 'Breezy', greenhouse: 'Greenhouse', lever: 'Lever', peopleforce: 'PeopleForce', recruitee: 'Recruitee', teamtailor: 'Teamtailor', smartrecruiters: 'SmartRecruiters', workable: 'Workable', workday: 'Workday', wwr: 'We Work Remotely', remotive: 'Remotive', nofluffjobs: 'No Fluff Jobs', jobgether: 'Jobgether', wellfound: 'Wellfound' };
+const SOURCES = { djinni: 'Djinni', dou: 'DOU', ashby: 'Ashby', bamboohr: 'BambooHR', breezy: 'Breezy', greenhouse: 'Greenhouse', lever: 'Lever', peopleforce: 'PeopleForce', recruitee: 'Recruitee', teamtailor: 'Teamtailor', smartrecruiters: 'SmartRecruiters', workable: 'Workable', workday: 'Workday', wwr: 'We Work Remotely', remotive: 'Remotive', nofluffjobs: 'No Fluff Jobs', jobgether: 'Jobgether', wellfound: 'Wellfound', linkedin: 'LinkedIn' };
 
 function english(j) {
   let langs = j.languages;

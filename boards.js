@@ -10,7 +10,7 @@ import { JOBS_INSERT, jobValues, ensureBoardState } from './store.js';
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
 // Job sites list postings of many companies: their rows carry no company name, the Publisher comes from each posting.
-export const JOB_SITES = new Set(['wwr', 'remotive', 'nofluffjobs', 'jobgether', 'wellfound']);
+export const JOB_SITES = new Set(['wwr', 'remotive', 'nofluffjobs', 'jobgether', 'wellfound', 'linkedin']);
 export const PLATFORMS = new Set(['ashby', 'bamboohr', 'breezy', 'greenhouse', 'lever', 'peopleforce', 'recruitee', 'smartrecruiters', 'site', 'teamtailor', 'workable', 'workday', ...JOB_SITES]);
 
 export function parseBoards(text) {
@@ -25,6 +25,7 @@ export function parseBoards(text) {
       const m = b.match(/^([a-z]+):(\S+)$/);
       if (!m) fail(`bad board "${b}", expected platform:slug`);
       if (!PLATFORMS.has(m[1])) fail(`unknown platform "${m[1]}"`);
+      if (m[1] === 'linkedin' && /(^|&)f_TPR=/.test(m[2])) fail('linkedin slug must not carry f_TPR (a sliding window would close open Vacancies)');
       return { platform: m[1], slug: m[2] };
     });
     if (!company && !boards.every((b) => JOB_SITES.has(b.platform))) fail('company name is required for company boards');
