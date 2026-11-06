@@ -16,7 +16,17 @@ export async function list(slug, { get }) {
   if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
   const body = JSON.parse(r.html);
   if (!Array.isArray(body?.jobs)) throw new Error('unexpected widget shape');
-  return body.jobs.map((posting) => ({ id: String(posting.shortcode), url: posting.url, posting }));
+  // The widget repeats a job once per location (same shortcode, one city each): merge them into one posting with every location,
+  // or the last copy would win and a "Ukraine, remote" job could be stored as Brazil only.
+  const byCode = new Map();
+  for (const job of body.jobs) {
+    const code = String(job.shortcode);
+    const seen = byCode.get(code);
+    const locations = job.locations?.length ? job.locations : [{ city: job.city, country: job.country }];
+    if (seen) seen.locations.push(...locations);
+    else byCode.set(code, { ...job, locations: [...locations] });
+  }
+  return [...byCode.entries()].map(([id, posting]) => ({ id, url: posting.url, posting }));
 }
 
 const plain = (html) => blockText(cheerio.load(`<div>${html ?? ''}</div>`).root());

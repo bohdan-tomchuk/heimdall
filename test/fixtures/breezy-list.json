@@ -1,0 +1,149 @@
+[
+ {
+  "id": "c3caf5f989a5",
+  "friendly_id": "c3caf5f989a5-ai-content-producer",
+  "name": "AI Content Producer",
+  "url": "https://betterme.breezy.hr/p/c3caf5f989a5-ai-content-producer",
+  "published_date": "2026-10-20T11:24:48.105Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "Ukraine",
+    "id": "UA"
+   },
+   "primary": true,
+   "is_remote": true,
+   "name": "Ukraine",
+   "id": "1faf2da29862",
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   }
+  },
+  "department": "Content",
+  "salary": "",
+  "company": {
+   "name": "BetterMe",
+   "logo_url": null,
+   "friendly_id": "betterme",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "Ukraine",
+     "id": "UA"
+    },
+    "primary": true,
+    "is_remote": true,
+    "name": "Ukraine",
+    "id": "1faf2da29862",
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    }
+   }
+  ]
+ },
+ {
+  "id": "cabff643edae",
+  "friendly_id": "cabff643edae-ai-creative-designer-marketing-team",
+  "name": "AI Creative Designer (Marketing Team)",
+  "url": "https://betterme.breezy.hr/p/cabff643edae-ai-creative-designer-marketing-team",
+  "published_date": "2026-11-02T16:55:29.358Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "434fed849f0e",
+   "country": {
+    "name": "Ukraine",
+    "id": "UA"
+   },
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Ukraine"
+  },
+  "department": "Design",
+  "salary": "",
+  "company": {
+   "name": "BetterMe",
+   "logo_url": null,
+   "friendly_id": "betterme",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "434fed849f0e",
+    "country": {
+     "name": "Ukraine",
+     "id": "UA"
+    },
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Ukraine"
+   }
+  ]
+ },
+ {
+  "id": "152ba416e6b1",
+  "friendly_id": "152ba416e6b1-backend-engineer-core-team-golang-php",
+  "name": "Backend Engineer Core Team (GoLang + PHP)",
+  "url": "https://betterme.breezy.hr/p/152ba416e6b1-backend-engineer-core-team-golang-php",
+  "published_date": "2026-10-26T08:38:25.316Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "Ukraine",
+    "id": "UA"
+   },
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Ukraine",
+   "id": "dfed57adae77"
+  },
+  "department": "Software Development",
+  "salary": "",
+  "company": {
+   "name": "BetterMe",
+   "logo_url": null,
+   "friendly_id": "betterme",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "Ukraine",
+     "id": "UA"
+    },
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Ukraine",
+    "id": "dfed57adae77"
+   }
+  ]
+ }
+]

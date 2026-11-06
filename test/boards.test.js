@@ -6,6 +6,7 @@ import { parseBoards, runBoards } from '../boards.js';
 import { accessibleFromUkraine } from '../classifier.js';
 import * as ashby from '../drivers/ashby.js';
 import * as bamboohr from '../drivers/bamboohr.js';
+import * as breezy from '../drivers/breezy.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
 import * as peopleforce from '../drivers/peopleforce.js';
@@ -1088,6 +1089,12 @@ test('workable list reads the account slug; unexpected shape throws', async () =
   const items = await workable.list('intellectsoft', { get: ok(account) });
   A.equal(asked[0], 'https://apply.workable.com/api/v1/widget/accounts/intellectsoft?details=true');
   A.deepEqual(items.map((i) => i.id), account.jobs.map((j) => j.shortcode));
+  // One job repeated per location -> one item carrying every location.
+  const [ua] = account.jobs;
+  const pl = { ...ua, country: 'Poland', locations: [{ ...ua.locations[0], country: 'Poland', city: '' }] };
+  const merged = await workable.list('intellectsoft', { get: ok({ jobs: [ua, pl] }) });
+  A.equal(merged.length, 1);
+  A.equal(workable.parse(merged[0].posting, { company: 'I' }).location, `${workable.parse(ua, { company: 'I' }).location}; Poland`);
   await A.rejects(workable.list('intellectsoft', { get: ok({ error: 'nope' }) }), /unexpected/);
   await A.rejects(workable.list('intellectsoft', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
   A.deepEqual(parseBoards('Intellectsoft | workable:intellectsoft')[0].boards, [{ platform: 'workable', slug: 'intellectsoft' }]);
@@ -1128,4 +1135,38 @@ test('bamboohr list reads the subdomain; unexpected shape throws; detail asks th
   A.equal(d.jobOpeningName, 'Product Manager, AppLab');
   await A.rejects(bamboohr.detail('spalah', items[2], { get: ok({ result: {} }) }), /unexpected/);
   A.deepEqual(parseBoards('Spalah | bamboohr:spalah')[0].boards, [{ platform: 'bamboohr', slug: 'spalah' }]);
+});
+
+const breezyPosting = () => readFileSync(new URL('./fixtures/breezy-posting.html', import.meta.url), 'utf8');
+
+test('breezy parse: real /json entry plus position page JSON-LD', () => {
+  const entry = srFixture('breezy-list')[2];
+  const j = breezy.parse({ ...entry, detail: breezy.parseOffer(breezyPosting()) }, { company: 'BetterMe' });
+  A.equal(j.id, '152ba416e6b1');
+  A.equal(j.title, 'Backend Engineer Core Team (GoLang + PHP)');
+  A.equal(j.url, 'https://betterme.breezy.hr/p/152ba416e6b1-backend-engineer-core-team-golang-php');
+  A.equal(j.apply_url, j.url);
+  A.equal(j.date, '2026-10-26');
+  A.equal(j.location, 'Ukraine');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.ok(j.description.length > 100);
+  A.doesNotMatch(j.description, /<[a-z]+>/);
+  const onsite = breezy.parse({ ...entry, location: { ...entry.location, is_remote: false }, detail: { description: 'x' } }, { company: 'S' });
+  A.equal(onsite.work_format, null);
+});
+
+test('breezy list reads the subdomain json; detail needs a JobPosting', async () => {
+  const asked = [];
+  const ok = (body) => async (id, url) => { asked.push(url); return { status: 200, html: body }; };
+  const items = await breezy.list('betterme', { get: ok(JSON.stringify(srFixture('breezy-list'))) });
+  A.equal(asked[0], 'https://betterme.breezy.hr/json');
+  A.equal(items.length, 3);
+  await A.rejects(breezy.list('betterme', { get: ok('{}') }), /unexpected/);
+  await A.rejects(breezy.list('betterme', { get: async () => ({ status: 404, html: '' }) }), /HTTP 404/);
+  const d = await breezy.detail('betterme', items[2], { get: ok(breezyPosting()) });
+  A.equal(asked.at(-1), items[2].url);
+  A.equal(d.title, 'Backend Engineer Core Team (GoLang + PHP)');
+  await A.rejects(breezy.detail('betterme', items[2], { get: ok('<html></html>') }), /no JobPosting/);
+  A.deepEqual(breezy.parseOffer('<div class="description"><p>Node.js</p></div>'), { description: '<p>Node.js</p>' });
+  A.deepEqual(parseBoards('BetterMe | breezy:betterme')[0].boards, [{ platform: 'breezy', slug: 'betterme' }]);
 });

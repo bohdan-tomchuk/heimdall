@@ -2,6 +2,7 @@
 N-iX | greenhouse:nix
 Gismart | ashby:gismart
 Spalah | bamboohr:spalah
+BetterMe | breezy:betterme
 Intellectsoft | workable:intellectsoft
 Ajax Systems | lever:ajax
 Brainstack | recruitee:brainstack
