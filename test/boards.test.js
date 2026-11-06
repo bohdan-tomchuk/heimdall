@@ -1275,3 +1275,113 @@ test('linkedin pass: the same id in two slugs is one Vacancy, the next pass adds
 test('classifier: a bare EEA region is open to Ukraine', () => {
   A.equal(accessibleFromUkraine({ location: 'Remote (EEA)' }), true);
 });
+
+test('driver minIntervalMin: a fresh pass skips the platform, an old one runs, no interval runs every time', async () => {
+  const t = setup({ a: [post(1)] });
+  let lists = 0;
+  const drv = (extra) => ({ ...greenhouse, ...extra, list: async () => { lists++; return t.d.boards.a.map((p) => ({ id: String(p.id), url: p.absolute_url, posting: p })); } });
+  const go = (extra) => runBoards({ rows: rows('a'), app: t.app, raw: t.raw, drivers: { greenhouse: drv(extra) }, send: async () => ({ message_id: 1 }), edit: async () => {}, log: (m) => t.d.logs.push(m) });
+  await go({ minIntervalMin: 60 });
+  A.equal(lists, 1);
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  t.app.prepare('UPDATE board_state SET last_pass = ?, last_try = ?').run(ago(20), ago(20));
+  t.d.boards.a = [];
+  await go({ minIntervalMin: 60 });
+  A.equal(lists, 1);
+  A.match(t.d.logs.at(-1), /skipped, next in (39|40|41) min/);
+  A.equal(t.app.prepare('SELECT closed_at FROM jobs WHERE id = 1').get().closed_at, null);
+  A.equal(t.app.prepare('SELECT on_list FROM board_state').get().on_list, 1);
+  t.app.prepare('UPDATE board_state SET last_pass = ?, last_try = ?').run(ago(61), ago(61));
+  await go({ minIntervalMin: 60 });
+  A.equal(lists, 2);
+  A.notEqual(t.app.prepare('SELECT closed_at FROM jobs WHERE id = 1').get().closed_at, null);
+  t.app.prepare('UPDATE board_state SET last_pass = ?, last_try = ?').run(ago(1), ago(1));
+  await go({});
+  A.equal(lists, 3);
+});
+
+test('driver minIntervalMin: a failed attempt also waits the interval, so a blocked site is tried once per interval', async () => {
+  const t = setup({ a: [post(1)] });
+  let lists = 0, fail = false;
+  const drv = { ...greenhouse, minIntervalMin: 60, list: async () => { lists++; if (fail) throw new Error('HTTP 429'); return t.d.boards.a.map((p) => ({ id: String(p.id), url: p.absolute_url, posting: p })); } };
+  const go = () => runBoards({ rows: rows('a'), app: t.app, raw: t.raw, drivers: { greenhouse: drv }, send: async () => ({ message_id: 1 }), edit: async () => {}, log: (m) => t.d.logs.push(m) });
+  await go();
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  t.app.prepare('UPDATE board_state SET last_pass = ?, last_try = ?').run(ago(61), ago(61));
+  fail = true;
+  await go();
+  A.equal(lists, 2);
+  await go(); // the next tick, minutes later: the failed attempt counts
+  A.equal(lists, 2);
+  A.match(t.d.logs.at(-1), /skipped, next in (59|60) min/);
+  A.equal(t.app.prepare('SELECT closed_at FROM jobs WHERE id = 1').get().closed_at, null);
+});
+
+test('driver detailsPerPass: past the budget, new postings wait for the next pass without a detail request', async () => {
+  const t = setup({ a: [1, 2, 3, 4, 5].map((i) => post(i)) });
+  let details = 0;
+  const drv = { ...greenhouse, detailsPerPass: 2, detail: async () => { details++; return {}; }, list: async () => t.d.boards.a.map((p) => ({ id: String(p.id), url: p.absolute_url, posting: p })) };
+  const go = () => runBoards({ rows: rows('a'), app: t.app, raw: t.raw, drivers: { greenhouse: drv }, send: async () => ({ message_id: 1 }), edit: async () => {}, log: (m) => t.d.logs.push(m) });
+  const stored = () => t.app.prepare("SELECT count(*) n FROM jobs WHERE source = 'greenhouse'").get().n;
+  await go();
+  A.equal(details, 2);
+  A.equal(stored(), 2);
+  await go();
+  A.equal(details, 4);
+  A.equal(stored(), 4);
+  await go();
+  A.equal(stored(), 5);
+  A.equal(t.app.prepare("SELECT count(*) n FROM jobs WHERE source = 'greenhouse' AND closed_at IS NOT NULL").get().n, 0);
+});
+
+test('linkedin isClosed: closed page and 404 are closed, open page is open, a challenge throws', async () => {
+  const ask = (status, name) => linkedin.isClosed(UA_SLUG, { id: '1' }, { get: async () => ({ status, html: name ? liFixture(name) : '' }) });
+  A.equal(await ask(200, 'posting-closed'), true);
+  A.equal(await ask(200, 'posting-open'), false);
+  A.equal(await ask(404), true);
+  await A.rejects(ask(200, '429-challenge'));
+  await A.rejects(ask(429, '429-challenge'), /HTTP 429/);
+});
+
+test('isClosed hook: missing postings are closed only when the page says so; a check error changes nothing', async () => {
+  const t = setup({ a: [post(1), post(2), post(3)] });
+  const verdict = { 1: false, 2: true, 3: new Error('429') };
+  const checked = [];
+  const drv = { ...greenhouse, isClosed: async (slug, { id }) => { checked.push(id); if (verdict[id] instanceof Error) throw verdict[id]; return verdict[id]; } };
+  const go = () => runBoards({ rows: rows('a'), app: t.app, raw: t.raw, drivers: { greenhouse: { ...drv, list: async () => t.d.boards.a.map((p) => ({ id: String(p.id), url: p.absolute_url, posting: p })) } }, send: async () => ({ message_id: 1 }), edit: async () => {}, log: (m) => t.d.logs.push(m) });
+  await go();
+  t.d.boards.a = [];
+  await go();
+  A.deepEqual(checked.sort(), ['1', '2', '3']);
+  A.equal(closedAt(t, 1), null);
+  A.ok(closedAt(t, 2));
+  A.equal(closedAt(t, 3), null);
+  const at = (id) => t.app.prepare('SELECT checked_at c FROM jobs WHERE id = ?').get(id).c;
+  A.ok(at(1));
+  A.equal(at(3), null);
+  checked.length = 0;
+  await go();
+  A.deepEqual(checked.sort(), ['1', '3']);
+});
+
+test('isClosed hook: 10 checks per pass, least recently checked first; a returned posting stays open', async () => {
+  const ids = Array.from({ length: 15 }, (_, i) => i + 1);
+  const t = setup({ a: ids.map((i) => post(i)) });
+  const checked = [];
+  const drv = { ...greenhouse, isClosed: async (slug, { id }) => { checked.push(+id); return false; },
+    list: async () => t.d.boards.a.map((p) => ({ id: String(p.id), url: p.absolute_url, posting: p })) };
+  const go = () => runBoards({ rows: rows('a'), app: t.app, raw: t.raw, drivers: { greenhouse: drv }, send: async () => ({ message_id: 1 }), edit: async () => {}, log: () => {} });
+  await go();
+  t.app.prepare('UPDATE jobs SET checked_at = ? WHERE id <= 5').run('2026-01-01T00:00:00.000Z');
+  t.app.prepare('UPDATE jobs SET checked_at = ? WHERE id > 5').run('2026-02-01T00:00:00.000Z');
+  t.d.boards.a = [];
+  await go();
+  A.equal(checked.length, 10);
+  A.ok([1, 2, 3, 4, 5].every((i) => checked.includes(i)));
+  checked.length = 0;
+  await go();
+  A.ok([11, 12, 13, 14, 15].every((i) => checked.includes(i)));
+  t.d.boards.a = [post(1)];
+  await go();
+  A.equal(closedAt(t, 1), null);
+});

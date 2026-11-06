@@ -8,6 +8,9 @@ import { accessibleFromUkraine } from '../classifier.js';
 import { requirements, experienceYears } from './dou.js';
 
 export const platform = 'linkedin';
+export const rate = 0.2; // requests per second
+export const minIntervalMin = 60;
+export const detailsPerPass = 10; // a backlog drains over passes; one first pass of ~35 requests already drew a 429
 const API = 'https://www.linkedin.com/jobs-guest/jobs/api';
 const PAGE = 10;
 const MAX_PAGES = 5;
@@ -78,6 +81,16 @@ export async function detail(slug, { id }, { get }) {
   const r = await get(id, detailUrl(id));
   if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
   return parseDetail(r.html);
+}
+
+// Closed or removed posting -> true, open -> false; anything else (429, a challenge page) cannot tell, so it throws.
+export async function isClosed(slug, { id }, { get }) {
+  const r = await get(id, detailUrl(id));
+  if (r.status === 404) return true;
+  if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+  if (r.html.includes('closed-job')) return true;
+  if (r.html.includes('top-card-layout')) return false;
+  throw new Error('unrecognised posting page');
 }
 
 export function parse(posting) {

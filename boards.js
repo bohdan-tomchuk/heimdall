@@ -7,6 +7,7 @@ import { runPass, initDb } from './live.js';
 import { classify, inBoardSegment, accessibleFromUkraine } from './classifier.js';
 import { JOBS_INSERT, jobValues, ensureBoardState } from './store.js';
 
+const CLOSE_BUDGET = 10;
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
 
 // Job sites list postings of many companies: their rows carry no company name, the Publisher comes from each posting.
@@ -41,6 +42,15 @@ const stable = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' &&
   ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 const hashOf = (posting) => createHash('sha1').update(stable(posting)).digest('hex');
 
+// Minutes left before a platform's boards may be passed again (<= 0: due now). No interval or no pass yet: due now.
+// A failed attempt counts too (last_try), so a blocked site is tried once per interval, not on every timer tick.
+function minutesUntilDue(app, platform, minIntervalMin, passAt) {
+  if (!minIntervalMin) return 0;
+  const last = app.prepare('SELECT max(coalesce(last_try, last_pass)) t FROM board_state WHERE source = ?').get(platform).t;
+  if (!last) return 0;
+  return minIntervalMin - (Date.parse(passAt) - Date.parse(last)) / 60_000;
+}
+
 // One live pass per platform over all its boards. A board that fails to load is logged; the rest go on.
 // Each board that loaded is reconciled with the Vacancies already known for it: a changed posting is a new Revision
 // (a Card only if the edit moved it into the Segment), a missing one gets a closing date, a returned one loses it.
@@ -48,6 +58,9 @@ const hashOf = (posting) => createHash('sha1').update(stable(posting)).digest('h
 // meanwhile is closed at its last pass with an estimated closing date (closed_estimated), since the real day is unknown.
 // A driver whose list lacks the text has detail(slug, item) -> detail JSON; it is asked only for postings not known yet
 // (and for known ones whose list entry changed). The stored posting is then the list entry plus `detail`.
+// A driver may set minIntervalMin: a pass comes sooner than that after the last one for its boards is skipped (nothing closed, nothing frozen).
+// A driver may set detailsPerPass: past it, postings needing a detail wait for the next pass (parked), so a backlog drains instead of bursting.
+// A driver with isClosed(slug, {id,url}) -> boolean (throws when unknown) confirms a missing posting's closing instead of assuming it; frozen boards are still closed by estimate.
 // deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], detail?(slug,item), parse(posting,{company}) } }, plus runPass deps.
 export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...deps }) {
   initDb(app, raw);
@@ -59,6 +72,10 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
   for (const [platform, drv] of Object.entries(drivers)) {
     const boards = rows.flatMap((r) => r.boards.filter((b) => b.platform === platform).map((b) => ({ ...b, company: r.company })));
     if (!boards.length) continue;
+    const waitMin = minutesUntilDue(app, platform, drv.minIntervalMin, passAt);
+    if (waitMin > 0) { log(`${platform}: skipped, next in ${Math.ceil(waitMin)} min`); continue; }
+    // ponytail: only boards that already have a row get last_try; a board whose very first attempt fails is retried every tick.
+    app.prepare('UPDATE board_state SET last_try = ? WHERE source = ?').run(passAt, platform);
     const companyOf = new Map(boards.map((b) => [b.slug, b.company]));
     // A board is silent until it has been through a pass; one dropped from the list and back again starts silent again.
     const state = new Map(app.prepare('SELECT * FROM board_state WHERE source = ?').all(platform).map((r) => [r.board, r]));
@@ -66,6 +83,7 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
     const postings = new Map();
     const boardOf = new Map();
     const loaded = new Set();
+    const unconfirmed = [];
     let failed = false;
 
     const toJob = (posting, board) => {
@@ -73,17 +91,23 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
       j.company_slug = board;
       return Object.assign(j, classify(j));
     };
-    const withDetail = async (slug, item) => (drv.detail ? { ...item.posting, detail: await drv.detail(slug, item) } : item.posting);
+    let detailsLeft = drv.detailsPerPass ?? Infinity;
+    const withDetail = async (slug, item) => {
+      if (!drv.detail) return item.posting;
+      if (detailsLeft-- <= 0) throw new Error('detail budget for this pass is spent');
+      return { ...item.posting, detail: await drv.detail(slug, item) };
+    };
     const reconcile = async (slug, listed) => {
       const present = new Set(listed.map((i) => i.id));
       const frozen = state.get(slug)?.on_list === 0;
       const known = new Map(app.prepare('SELECT * FROM jobs WHERE source = ? AND board = ?').all(platform, slug).map((j) => [String(j.id), j]));
       for (const [id, old] of known) {
         if (!present.has(id)) {
-          if (old.closed_at == null) {
-            app.prepare('UPDATE jobs SET closed_at = ?, closed_estimated = ? WHERE source = ? AND id = ?')
-              .run(frozen ? state.get(slug).last_pass ?? old.fetched_at : passAt, frozen ? 1 : null, platform, old.id);
-          }
+          if (old.closed_at != null) continue;
+          const close = (at, estimated) => app.prepare('UPDATE jobs SET closed_at = ?, closed_estimated = ? WHERE source = ? AND id = ?').run(at, estimated, platform, old.id);
+          if (frozen) close(state.get(slug).last_pass ?? old.fetched_at, 1);
+          else if (drv.isClosed) unconfirmed.push({ slug, old });
+          else close(passAt, null);
           continue;
         }
         if (old.closed_at != null) app.prepare('UPDATE jobs SET closed_at = NULL, closed_estimated = NULL WHERE source = ? AND id = ?').run(platform, old.id);
@@ -101,9 +125,22 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
         raw.prepare('INSERT INTO raw (source, id, revision, status, url, html, fetched_at) VALUES (?, ?, ?, 200, ?, ?, ?)')
           .run(platform, id, prev.revision + 1, old.url, gzipSync(JSON.stringify(posting)), passAt);
         const j = toJob(posting, slug);
-        j.id = old.id; j.source = platform; j.fetched_at = passAt; j.board = slug; j.closed_at = null; j.in_export = +wanted(j);
+        j.id = old.id; j.source = platform; j.fetched_at = passAt; j.board = slug; j.closed_at = null; j.checked_at = old.checked_at; j.in_export = +wanted(j);
         app.prepare(JOBS_INSERT).run(...jobValues(j));
         if (j.in_export && !old.in_export) app.prepare("UPDATE live SET state = 'fetched', silent = 0 WHERE source = ? AND id = ?").run(platform, id);
+      }
+    };
+
+    // Missing from the list is not closed for a driver with isClosed: the posting page decides, CLOSE_BUDGET checks per pass, least recently checked first.
+    const confirmClosures = async () => {
+      unconfirmed.sort((a, b) => (a.old.checked_at ?? '').localeCompare(b.old.checked_at ?? ''));
+      for (const { slug, old } of unconfirmed.slice(0, CLOSE_BUDGET)) {
+        try {
+          const closed = await drv.isClosed(slug, { id: String(old.id), url: old.url });
+          app.prepare('UPDATE jobs SET checked_at = ?, closed_at = ? WHERE source = ? AND id = ?').run(passAt, closed ? passAt : null, platform, old.id);
+        } catch (e) {
+          log(`${platform}:${slug} closed check of ${old.id} failed: ${e.message}`);
+        }
       }
     };
 
@@ -123,6 +160,7 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
             log(`${platform}:${slug} board failed: ${e.message}`);
           }
         }
+        await confirmClosures();
         return items;
       },
       silent: (item) => !active.has(item.board),

@@ -233,7 +233,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const drv = await import(`./drivers/${platform}.js`);
       // A blocked board fails its own pass; waiting out a ban here would starve Djinni/DOU behind the service timeout.
       const net = createFetcher(drv, { maxRate: +(process.env.RATE ?? 1), log, giveUpAfter: 2 * 60_000 });
-      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }), detail: drv.detail && ((slug, item) => drv.detail(slug, item, { get: net.get, llm: extractLlm })) };
+      drivers[platform] = { ...drv, list: (slug) => drv.list(slug, { get: net.get }), detail: drv.detail && ((slug, item) => drv.detail(slug, item, { get: net.get, llm: extractLlm })), isClosed: drv.isClosed && ((slug, item) => drv.isClosed(slug, item, { get: net.get })) };
     }
     try {
       log('boards pass:', await runBoards({ ...common, rows, drivers }));

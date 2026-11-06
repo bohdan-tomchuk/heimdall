@@ -17,7 +17,9 @@ function retryAfterMs(h) {
   return ms > 0 ? Math.min(ms + SEC, 2 * 60 * MIN) : null;
 }
 
-export function createFetcher(drv, { maxRate = 1, log = console.log, giveUpAfter = Infinity } = {}) {
+// A driver's own pace (drv.rate, requests/s) replaces maxRate.
+export function createFetcher(drv, { maxRate: defaultRate = 1, log = console.log, giveUpAfter = Infinity } = {}) {
+  const maxRate = drv.rate ?? defaultRate;
   let rate = maxRate, nextSlot = 0, pausedUntil = 0, lastOkAt = 0, blockStreak = 0, serverStreak = 0;
 
   async function slot() {

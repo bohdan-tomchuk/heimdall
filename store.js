@@ -14,7 +14,7 @@ export const COLS = ['source', 'id', 'url', 'title', 'company', 'company_slug', 
   'date_updated', 'date_estimated', 'ld_date_posted', 'valid_through', 'salary_raw', 'salary_min', 'salary_max', 'salary_currency',
   'salary_usd_min', 'salary_usd_max', 'salary_level', 'experience_years', 'experience_raw', 'experience_strict', 'work_format',
   'location', 'office', 'languages', 'employment', 'domain', 'company_type', 'test_task', 'badges', 'recruiter_activity', 'views', 'applicants',
-  'skills', 'skills_years', 'requirements_found', 'stack_tier', 'backend_hits', 'frontend_hits', 'grade', 'grade_source', 'in_export', 'description', 'fetched_at', 'apply_form', 'apply_url', 'board', 'closed_at', 'closed_estimated'];
+  'skills', 'skills_years', 'requirements_found', 'stack_tier', 'backend_hits', 'frontend_hits', 'grade', 'grade_source', 'in_export', 'description', 'fetched_at', 'apply_form', 'apply_url', 'board', 'closed_at', 'closed_estimated', 'checked_at'];
 const INT_COLS = new Set(['is_active', 'from_archive', 'requirements_found', 'salary_min', 'salary_max', 'salary_usd_min', 'salary_usd_max', 'salary_level', 'experience_years',
   'experience_strict', 'test_task', 'views', 'applicants', 'in_export', 'closed_estimated']);
 
@@ -36,5 +36,5 @@ export const BOARD_STATE_DDL = 'CREATE TABLE IF NOT EXISTS board_state (source T
 export function ensureBoardState(db) {
   db.exec(BOARD_STATE_DDL);
   const have = new Set(db.prepare('PRAGMA table_info(board_state)').all().map((c) => c.name));
-  for (const c of ['first_pass TEXT', 'last_pass TEXT', 'on_list INTEGER NOT NULL DEFAULT 1']) if (!have.has(c.split(' ')[0])) db.exec(`ALTER TABLE board_state ADD COLUMN ${c}`);
+  for (const c of ['first_pass TEXT', 'last_pass TEXT', 'on_list INTEGER NOT NULL DEFAULT 1', 'last_try TEXT']) if (!have.has(c.split(' ')[0])) db.exec(`ALTER TABLE board_state ADD COLUMN ${c}`);
 }

@@ -19,3 +19,9 @@ test('giveUpAfter: a rate limit backs off, then gives up with its status', async
   const net = createFetcher(drv, { maxRate: 100, log: () => {}, giveUpAfter: 30_000 });
   A.equal((await net.get('a', 'https://x/a')).status, 429); // first pause is 60s, past the deadline
 });
+
+test('createFetcher: the driver pace replaces the general rate', () => {
+  const drv = { isJob: () => true, isBanned: () => false, isPermanentMiss: () => false };
+  A.equal(createFetcher({ ...drv, rate: 0.2 }, { maxRate: 1, log: () => {} }).rate(), 0.2);
+  A.equal(createFetcher(drv, { maxRate: 1, log: () => {} }).rate(), 1);
+});
