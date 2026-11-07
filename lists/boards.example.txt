@@ -9,6 +9,7 @@ Brainstack | recruitee:brainstack
 Playtech | smartrecruiters:playtech
 SciPlay | workday:lnw.wd5/SciPlayExternalCareersSite
 Skylum | peopleforce:skylum
+Ciklum | oracle:ialmme.fa.ocs.oraclecloud.com/CX_1001
 Avenga | teamtailor:career.avenga.com
 3Shape | teamtailor:careers.3shape.com
 Itera | teamtailor:careers-ua.itera.com

@@ -1,0 +1,124 @@
+{
+ "items": [
+  {
+   "Id": "5041",
+   "Title": "Senior Full Stack Engineer",
+   "Category": "Software Engineering",
+   "RequisitionType": "Billable",
+   "JobGrade": null,
+   "RequisitionId": 300000772331015,
+   "ExternalPostedStartDate": "2026-11-02T15:30:56+00:00",
+   "JobLevel": null,
+   "JobSchedule": null,
+   "JobShift": null,
+   "StudyLevel": null,
+   "InternationalTravelRequired": null,
+   "ExternalContactName": null,
+   "ExternalContactEmail": null,
+   "ContractType": null,
+   "ExternalPostedEndDate": null,
+   "JobFamilyId": 300000005289144,
+   "GeographyId": 300000000468615,
+   "GeographyNodeId": 100000016795703,
+   "ExternalDescriptionStr": "<p><strong>Ciklum</strong> is looking for a <strong>Senior Full Stack Engineer</strong> to join our team full-time in Ukraine.</p><p>We are a custom product engineering company that supports both multinational organizations and scaling startups to solve their most complex business challenges. With a global team of over 4,000 highly skilled developers, consultants, analysts and product owners, we engineer technology that redefines industries and shapes the way people live.</p><p><strong>About the role:</strong></p><p>As a Senior Full Stack Engineer, become a part of a cross-functional development team engineering experiences of tomorrow.</p><p>Project Description:</p><p>Our client&nbsp;&nbsp;is a fast-growing, profitable, well-funded and dynamic global payments company. It is serving thousands of corporates and millions of end-users (payment receivers), in over 200 countries. You will be a part of Money movement team.</p><p><strong>Responsibilities:</strong></p><ul><li>Full Stack development to meet customer\u2019s business needs and implement components according to modern software development environment (microservice architecture)</li><li>Taking part in the decision-making process in design application architecture, solution development, architecture and code review</li><li>Develop and review feature design documents and provide inputs/update to specifications for the solution</li><li>Design and implement a set of various types of tests (unit, integration, functional, etc.)</li><li>Proactive position in solution development, processes improvements</li><li>Working in an international distributed team in an Agile environment</li><li>Communicate with PMs, engineers, Architects, QA and other colleagues and stakeholders</li><li>Delivering the product roadmap and plannings</li><li>To use high coding standards, software best practices and write highly testable, automatable and performant code over the whole SDLC</li></ul><p><strong>Requirements:</strong></p><ul><li>Experience in software development for more than 5 years</li><li>Excellent knowledge in:<ul><li>Clean code practices, OOP and OOD</li></ul></li><li>Programming:<ul><li>Paradigm &amp;&nbsp; Principles (OOP,&nbsp;SOLID, DDD, TDD, BDD)</li><li>Database theory (RDBMS, NoSQL)</li><li>Code testing practices</li><li>Algorithms</li><li>Data structures</li><li>Architectural, Enterprise and Design Patterns</li><li>Security patterns, Reverse engineering resistance, Common attacks types (OWASP)</li></ul></li><li>Understanding of network interactions:<ul><li>protocols</li><li>conventions (e.g. REST, RPC)</li><li>authentication and authorization flows</li><li>standards and practices (e.g. oAuth, JWT)</li></ul></li><li>Excellent knowledge and experience in C# ,.NET and React</li><li>Practical commercial experience with:<ul><li>REST API development</li><li>.NET Framework, .NET Core, ASP.NET (Core, MVC, WebAPI)&nbsp;</li><li>Testing frameworks (e.g. e.g. NUnit, XUnit, MSTest) (more than 2 years)</li><li>ORM (e.g. Entity Framework, Dapper)&nbsp;</li><li>RDBMS (e.g. SQL Server, MySQL/MariaDB, PostgreSQL)&nbsp;</li><li>Key-value storages - strong experience with Redis</li><li>Messaging systems (e.g. RabbitMQ, Azure ServiceBus, Apache Kafka, Active MQ, AWS SQS, Google Pub/Sub)</li><li>Web Servers</li><li>Version control systems (GIT)</li><li>Continuous Integration tools (e.g. Gitlab Pipeline, Jenkins, Azure DevOps)</li><li>Builders</li><li>NoSQL (e.g. MongoDB, ElasticSearch, CouchDB)</li></ul></li><li>Experience with:<ul><li>Troubleshooting, profiling and debugging applications</li></ul></li></ul><p><strong>What\u2019s in it for you?</strong></p><ul><li>Strong community: Work alongside top professionals in a friendly, open-door environment</li><li>Growth focus: Take on large-scale projects with a global impact and expand your expertise</li><li>Tailored learning: Boost your skills with internal events (meetups, conferences, workshops), Udemy access, language courses, and company-paid certifications</li><li>Endless opportunities: Explore diverse domains through internal mobility, finding the best fit to gain hands-on experience with cutting-edge technologies</li><li>Flexibility: Enjoy radical flexibility \u2013 work remotely or from an office, your choice</li><li>Care: We\u2019ve got you covered with company-paid medical insurance, mental health support, and financial &amp; legal consultations</li></ul><p><strong>About us:</strong></p><p>At Ciklum, we are always exploring innovations, empowering each other to achieve more, and engineering solutions that matter. With us, you\u2019ll work with cutting-edge technologies, contribute to impactful projects, and be part of a One Team culture that values collaboration and progress.</p><p>As one of Ukraine\u2019s largest IT companies and a top employer recognized by Forbes, we\u2019ve spent over 20 years delivering meaningful tech solutions. We proudly support diverse talent and military veterans, recognizing their unique skills and perspectives they bring to shaping the future.</p><p><strong>Explore, empower, engineer with Ciklum!</strong></p><p>Interested already? We would love to get to know you! Submit your application. We can\u2019t wait to see you at Ciklum.</p><p>#LI-OD4</p>",
+   "CorporateDescriptionStr": "",
+   "OrganizationDescriptionStr": "",
+   "ShortDescriptionStr": "",
+   "ContentLocale": "en",
+   "PrimaryLocation": "Ukraine",
+   "PrimaryLocationCountry": "UA",
+   "ObjectVerNumberProfile": null,
+   "ApplyWhenNotPostedFlag": true,
+   "ExternalQualificationsStr": "",
+   "InternalQualificationsStr": "",
+   "InternalResponsibilitiesStr": "",
+   "ExternalResponsibilitiesStr": "",
+   "JobFunctionCode": "FULL_STACK",
+   "HotJobFlag": false,
+   "TrendingFlag": false,
+   "BeFirstToApplyFlag": false,
+   "WorkplaceTypeCode": "ORA_REMOTE",
+   "WorkplaceType": "Remote",
+   "OtherRequisitionTitle": null,
+   "NumberOfOpenings": null,
+   "HiringManager": null,
+   "Organization": null,
+   "BusinessUnitId": 300000005254595,
+   "LegalEmployerId": null,
+   "OrganizationId": 300000005256881,
+   "WorkerType": null,
+   "JobType": null,
+   "WorkMonths": null,
+   "WorkYears": null,
+   "WorkHours": null,
+   "WorkDays": null,
+   "LegalEmployer": null,
+   "BusinessUnit": null,
+   "Department": null,
+   "DomesticTravelRequired": null,
+   "JobFunction": "Full Stack",
+   "secondaryLocations": [],
+   "media": [],
+   "workLocation": [
+    {
+     "LocationId": 300000006621097,
+     "LocationName": "UA-Remote",
+     "AddressLine1": null,
+     "AddressLine2": null,
+     "AddressLine3": null,
+     "AddressLine4": null,
+     "Building": null,
+     "TownOrCity": null,
+     "PostalCode": null,
+     "Country": null,
+     "Region1": null,
+     "Region2": null,
+     "Region3": null,
+     "Longitude": "28.70282",
+     "Latitude": "51.13244"
+    }
+   ],
+   "otherWorkLocations": [],
+   "requisitionFlexFields": [],
+   "primaryLocationCoordinates": [
+    {
+     "GeographyNodeId": 100000016795703,
+     "GeographyId": 300000000468615,
+     "Latitude": "48.89913",
+     "Longitude": "26.12477",
+     "CountryCode": "UA"
+    }
+   ],
+   "skills": [
+    {
+     "SectionName": "Skill",
+     "Skill": null,
+     "SkillType": null,
+     "SkillId": "300000772330296",
+     "SectionId": "300000007581422",
+     "ContentItemId": "300000021737022"
+    },
+    {
+     "SectionName": "Skill",
+     "Skill": null,
+     "SkillType": null,
+     "SkillId": "300000772331054",
+     "SectionId": "300000007581422",
+     "ContentItemId": "300000021423786"
+    }
+   ]
+  }
+ ],
+ "count": 1,
+ "hasMore": false,
+ "limit": 499,
+ "offset": 0,
+ "links": [
+  {
+   "rel": "self",
+   "href": "https://ialmme.fa.ocs.oraclecloud.com:443/hcmRestApi/resources/11.13.18.05/recruitingCEJobRequisitionDetails",
+   "name": "recruitingCEJobRequisitionDetails",
+   "kind": "collection"
+  }
+ ]
+}

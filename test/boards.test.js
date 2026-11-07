@@ -9,6 +9,7 @@ import * as bamboohr from '../drivers/bamboohr.js';
 import * as breezy from '../drivers/breezy.js';
 import * as greenhouse from '../drivers/greenhouse.js';
 import * as lever from '../drivers/lever.js';
+import * as oracle from '../drivers/oracle.js';
 import * as peopleforce from '../drivers/peopleforce.js';
 import * as recruitee from '../drivers/recruitee.js';
 import * as smartrecruiters from '../drivers/smartrecruiters.js';
@@ -1384,4 +1385,47 @@ test('isClosed hook: 10 checks per pass, least recently checked first; a returne
   t.d.boards.a = [post(1)];
   await go();
   A.equal(closedAt(t, 1), null);
+});
+
+const oracleList = () => srFixture('oracle-list');
+const oracleDetail = () => srFixture('oracle-detail');
+const ORACLE = 'ialmme.fa.ocs.oraclecloud.com/CX_1001';
+
+test('oracle list pages by offset up to TotalJobsCount; unexpected shape throws; detail asks the requisition by id', async () => {
+  const asked = [];
+  const ok = (body) => async (id, url, init) => {
+    A.equal(init?.headers?.Accept, 'application/json'); // the API answers 406 to the shared HTML Accept
+    asked.push(url); return { status: 200, html: JSON.stringify(body) };
+  };
+  const items = await oracle.list(ORACLE, { get: ok(oracleList()) });
+  A.match(asked[0], /^https:\/\/ialmme\.fa\.ocs\.oraclecloud\.com\/hcmRestApi\/resources\/latest\/recruitingCEJobRequisitions\?.*siteNumber=CX_1001,limit=200,offset=0,/);
+  A.equal(asked.length, 2); // fixture is trimmed below TotalJobsCount, so a second page is asked and brings nothing new
+  A.match(asked[1], /offset=3,/);
+  A.deepEqual(items.map((i) => i.id), oracleList().items[0].requisitionList.map((p) => p.Id));
+  A.equal(items.find((i) => i.id === '5041').url, 'https://ialmme.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/5041');
+  await A.rejects(oracle.list(ORACLE, { get: ok({ items: [] }) }), /unexpected/);
+  await A.rejects(oracle.list(ORACLE, { get: async () => ({ status: 503, html: '' }) }), /HTTP 503/);
+  await A.rejects(oracle.list('no-site', { get: ok(oracleList()) }), /host\/siteNumber/);
+  const d = await oracle.detail(ORACLE, items.find((i) => i.id === '5041'), { get: ok(oracleDetail()) });
+  A.match(asked.at(-1), /recruitingCEJobRequisitionDetails\?expand=all&onlyData=true&finder=ById;Id=%225041%22,siteNumber=CX_1001$/);
+  A.equal(d.Title, 'Senior Full Stack Engineer');
+  await A.rejects(oracle.detail(ORACLE, { id: '1' }, { get: ok(oracleDetail()) }), /not in detail/);
+  A.deepEqual(parseBoards(`Ciklum | oracle:${ORACLE}`)[0].boards, [{ platform: 'oracle', slug: ORACLE }]);
+});
+
+test('oracle parse: real list entry plus detail fixtures', async () => {
+  const items = await oracle.list(ORACLE, { get: async () => ({ status: 200, html: JSON.stringify(oracleList()) }) });
+  const { posting } = items.find((i) => i.id === '5041');
+  const j = oracle.parse({ ...posting, detail: oracleDetail().items[0] }, { company: 'Ciklum' });
+  A.equal(j.id, '5041');
+  A.equal(j.title, 'Senior Full Stack Engineer');
+  A.equal(j.url, oracle.jobUrl(ORACLE, '5041'));
+  A.equal(j.date, posting.PostedDate);
+  A.equal(j.location, 'Ukraine');
+  A.equal(j.work_format, 'Тільки віддалено');
+  A.match(j.description, /Money movement team/);
+  A.doesNotMatch(j.description, /<[a-z]+>/);
+  const multi = items.find((i) => i.id === '3427').posting;
+  A.equal(oracle.parse(multi, { company: 'Ciklum' }).location, 'Pune, India; Chennai, India');
+  A.equal(oracle.parse(multi, { company: 'Ciklum' }).work_format, null);
 });
