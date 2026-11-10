@@ -38,12 +38,17 @@ export function classify(j) {
     // "Fullstack (Laravel + React)" with Node only in the description is not a Node job.
     if (tier !== 'low' && !backTs.length && OTHER_BACK.test(ts)) tier = 'low';
   }
+  // Outside fullstack: a Node backend job ("Backend Developer (PHP)" with Node in skills is not one),
+  // and a frontend job on React/Vue (Angular counts only beside one of them).
+  if (tier === null && backTs.length && titleBack && !titleFront && (nodeTitle || !OTHER_BACK.test(ts))) tier = 'backend';
+  if ((tier === null || tier === 'low') && titleFront && !titleBack && !fullTitle && !OTHER_BACK.test(j.title) && frontAll.some((f) => f !== 'angular')) tier = 'frontend';
 
   const t = j.title;
   let grade, grade_source = 'title';
   if (/\b(lead|leader|team\s*lead|tech\s*lead|teamlead|techlead|head|architect|principal|staff|cto|manager)\b|тімлід|техлід|керівник/i.test(t)) grade = 'lead+';
   else if (/\b(senior|sr)\b/i.test(t)) grade = /\b(middle|mid)\b/i.test(t) ? 'middle/senior' : 'senior';
   else if (/\b(middle|mid)\b/i.test(t)) grade = 'middle';
+  else if (/strong\s+junior|\bjunior\s*\+/i.test(t)) grade = 'junior+';
   else if (/\b(junior|jr|trainee|intern)\b/i.test(t)) grade = 'junior';
   else {
     grade_source = 'experience';
@@ -54,9 +59,12 @@ export function classify(j) {
 }
 
 const SEGMENT_GRADES = new Set(['middle', 'middle/senior', 'senior']);
-export const inSegment = (j) => ['high', 'medium'].includes(j.stack_tier) && SEGMENT_GRADES.has(j.grade);
+const FULLSTACK = ['high', 'medium'];
+const SEGMENT_TIERS = [...FULLSTACK, 'backend', 'frontend'];
+// Strong Junior / Junior+ only for fullstack Node.
+export const inSegment = (j) => SEGMENT_TIERS.includes(j.stack_tier) && (SEGMENT_GRADES.has(j.grade) || (j.grade === 'junior+' && FULLSTACK.includes(j.stack_tier)));
 // Company boards rarely state a grade: an unknown one stays in the Segment (junior and lead+ do not).
-export const inBoardSegment = (j) => ['high', 'medium'].includes(j.stack_tier) && (SEGMENT_GRADES.has(j.grade) || j.grade === 'unknown');
+export const inBoardSegment = (j) => inSegment(j) || (SEGMENT_TIERS.includes(j.stack_tier) && j.grade === 'unknown');
 
 export const UKRAINE = /ukrain|україн|\b(kyiv|kiev|lviv|kharkiv|dnipro|odesa|odessa)\b|київ|львів|харків|дніпро|одес/i;
 export const REMOTE = /remote|віддален|work from home|anywhere|distributed/i;

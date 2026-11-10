@@ -30,7 +30,7 @@ test('classify', () => {
   A.equal(c({ title: 'Senior Full Stack Developer (Node.js, React)' }).stack_tier, 'high');
   A.equal(c({ title: 'Senior Full Stack Developer (Node.js, React)' }).grade, 'senior');
   A.equal(c({ title: 'Full Stack Developer (Laravel, React)', description: 'Node is a plus' }).stack_tier, 'low');
-  A.equal(c({ category: 'React.js', title: 'Frontend Developer', skills: ['React.js'], description: 'basic Node.js' }).stack_tier, 'low');
+  A.equal(c({ category: 'React.js', title: 'Frontend Developer', skills: ['React.js'], description: 'basic Node.js' }).stack_tier, 'frontend');
   A.equal(c({ category: 'Node.js', title: 'Middle Node.js Developer', skills: ['Node.js', 'React'] }).stack_tier, 'medium'); // Node job + front framework
   A.equal(c({ title: 'Fullstack Developer', description: 'react to incidents, next steps, express interest' }).stack_tier, null);
   A.equal(c({ title: 'Tech Lead Fullstack (Node/React)' }).grade, 'lead+');
@@ -41,9 +41,20 @@ test('classify', () => {
   A.equal(c({ category: 'Node.js', title: 'Backend Nodejs Developer', skills: ['Node.js', 'Next.js'] }).stack_tier, 'medium');
   A.equal(c({ category: null, title: 'Senior Node.js Engineer', description: 'Our stack: Node, React, Angular' }).stack_tier, 'medium'); // board: no category
   A.equal(c({ category: null, title: 'Senior Java Engineer', description: 'Node.js and React a plus' }).stack_tier, null);
-  A.equal(c({ category: 'JavaScript / Front-End', title: 'Frontend Engineer', skills: ['React.js', 'Node.js'] }).stack_tier, 'low');
+  A.equal(c({ category: 'JavaScript / Front-End', title: 'Frontend Engineer', skills: ['React.js', 'Node.js'] }).stack_tier, 'frontend');
   A.equal(c({ category: 'Node.js', title: 'Middle React+Node developer', skills: ['React.js', 'Node.js'] }).stack_tier, 'medium');
   A.deepEqual(c({ title: 'Fullstack', skills: ['React Native', 'Node.js'] }).frontend_hits, []);
+  A.equal(c({ category: 'Node.js', title: 'Senior Node.js Developer', skills: ['Node.js', 'PostgreSQL'] }).stack_tier, 'backend');
+  A.equal(c({ category: null, title: 'Backend Engineer', skills: ['NestJS'] }).stack_tier, 'backend');
+  A.equal(c({ category: null, title: 'Backend Developer (PHP)', skills: ['Node.js'] }).stack_tier, null);
+  A.equal(c({ category: 'React.js', title: 'Middle React Developer', skills: ['React.js'] }).stack_tier, 'frontend');
+  A.equal(c({ category: 'JavaScript / Front-End', title: 'Frontend Developer', description: 'Vue 3, Pinia' }).stack_tier, 'frontend');
+  A.equal(c({ category: 'Angular', title: 'Angular Developer', skills: ['Angular'] }).stack_tier, null); // pure Angular
+  A.equal(c({ category: 'Angular', title: 'Frontend Developer (Angular, React)' }).stack_tier, 'frontend');
+  A.equal(c({ category: null, title: 'Senior Java Engineer with React' }).stack_tier, null);
+  A.equal(c({ title: 'Strong Junior Fullstack (Node/React)' }).grade, 'junior+');
+  A.equal(c({ title: 'Junior+ Full Stack Developer' }).grade, 'junior+');
+  A.equal(c({ title: 'Strong Junior/Middle Backend Developer' }).grade, 'middle');
   A.deepEqual(c({ title: 'Fullstack', description: 'nodejs, NUXT.JS/VUE' }).frontend_hits, ['nuxt', 'vue']);
 });
 
@@ -52,4 +63,9 @@ test('inSegment', () => {
   A.equal(inSegment({ stack_tier: 'medium', grade: 'middle/senior' }), true);
   A.equal(inSegment({ stack_tier: 'low', grade: 'senior' }), false);
   A.equal(inSegment({ stack_tier: 'high', grade: 'lead+' }), false);
+  A.equal(inSegment({ stack_tier: 'backend', grade: 'middle' }), true);
+  A.equal(inSegment({ stack_tier: 'frontend', grade: 'senior' }), true);
+  A.equal(inSegment({ stack_tier: 'medium', grade: 'junior+' }), true);
+  A.equal(inSegment({ stack_tier: 'backend', grade: 'junior+' }), false); // junior+ is fullstack only
+  A.equal(inSegment({ stack_tier: 'high', grade: 'junior' }), false);
 });
