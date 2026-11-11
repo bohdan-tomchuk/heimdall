@@ -23,6 +23,7 @@ import * as nofluffjobs from '../drivers/nofluffjobs.js';
 import * as jobgether from '../drivers/jobgether.js';
 import * as wellfound from '../drivers/wellfound.js';
 import * as linkedin from '../drivers/linkedin.js';
+import * as himalayas from '../drivers/himalayas.js';
 import { budgeted } from '../llm.js';
 
 test('board list: comments, several boards per line', () => {
@@ -822,6 +823,63 @@ test('remotive pass: the first pass stores job-site Vacancies with no Cards', as
   A.equal(rows.length, 4);
   A.ok(rows.every((r) => r.source === 'remotive' && r.board === 'software-dev'));
   A.ok(rows.some((r) => r.company === 'Mitre Media'));
+  A.equal(sent.length, 0);
+});
+
+const himFeed = () => readFileSync(new URL('./fixtures/himalayas-search.json', import.meta.url), 'utf8');
+const himItems = () => himalayas.list('node', { get: async () => ({ status: 200, html: himFeed() }) });
+
+test('himalayas list: pages of 20 until a short one, the query always carries country=Ukraine', async () => {
+  const fixture = JSON.parse(himFeed()).jobs;
+  const full = Array.from({ length: 20 }, (_, i) => ({ ...fixture[0], guid: `${fixture[0].guid}-${i}` }));
+  const urls = [];
+  const get = async (id, url) => { urls.push(url); return { status: 200, html: JSON.stringify({ jobs: urls.length === 1 ? full : fixture }) }; };
+  const items = await himalayas.list('full stack', { get });
+  A.equal(items.length, 24);
+  A.equal(urls.length, 2);
+  A.ok(urls[0].includes('q=full%20stack') && urls[0].includes('country=Ukraine') && urls[1].endsWith('page=2'));
+  await A.rejects(himalayas.list('x', { get: async () => ({ status: 429 }) }), /HTTP 429/);
+});
+
+test('himalayas parse: real JSON fixture', async () => {
+  const items = await himItems();
+  A.equal(items.length, 4);
+  const j = himalayas.parse(items.find((i) => i.posting.title.startsWith('Senior Java')).posting);
+  A.equal(j.company, 'Talent 4.0 BVBA');
+  A.equal(j.date, '2026-11-09');
+  A.equal(j.url, 'https://himalayas.app/companies/talent-4-0-bvba/jobs/senior-java-developer-aws-full-remote');
+  A.equal(j.id, 'talent-4-0-bvba/jobs/senior-java-developer-aws-full-remote');
+  A.equal(j.apply_form, 'external');
+  A.ok(j.description.length > 200 && !/[<>]|&nbsp;/.test(j.description));
+  const us = himalayas.parse(items.find((i) => i.posting.title === 'AI Engineer Intern').posting);
+  A.equal(us.salary_raw, '30 USD/hourly');
+});
+
+test('himalayas accessibleFromUkraine: worldwide and Ukraine yes, US-only no', async () => {
+  const items = await himItems();
+  const by = (t) => himalayas.parse(items.find((i) => i.posting.title.startsWith(t)).posting);
+  A.equal(by('Software Engineer (Electron').location, 'Remote (Worldwide)');
+  A.equal(by('Senior QA').location, 'Remote (Ukraine)');
+  A.equal(by('Senior Java').location, 'Remote (Ukraine and 51 more countries)');
+  A.equal(by('AI Engineer Intern').location, 'Remote (United States)');
+  A.equal(accessibleFromUkraine(by('Software Engineer (Electron')), true);
+  A.equal(accessibleFromUkraine(by('Senior QA')), true);
+  A.equal(accessibleFromUkraine(by('Senior Java')), true);
+  A.equal(accessibleFromUkraine(by('AI Engineer Intern')), false);
+});
+
+test('himalayas pass: the first pass stores job-site Vacancies with no Cards', async () => {
+  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const sent = [];
+  const items = await himItems();
+  await runBoards({
+    rows: parseBoards('| himalayas:node'), app, raw,
+    drivers: { himalayas: { ...himalayas, list: async () => items } },
+    send: async (t) => { sent.push(t); return { message_id: 1 }; }, edit: async () => {}, log: () => {},
+  });
+  const rows = app.prepare('SELECT company, board, source FROM jobs').all();
+  A.equal(rows.length, 4);
+  A.ok(rows.every((r) => r.source === 'himalayas' && r.board === 'node'));
   A.equal(sent.length, 0);
 });
 

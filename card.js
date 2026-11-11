@@ -31,7 +31,7 @@ export function formText(j) {
   }
 }
 
-const SOURCES = { djinni: 'Djinni', dou: 'DOU', ashby: 'Ashby', bamboohr: 'BambooHR', breezy: 'Breezy', greenhouse: 'Greenhouse', lever: 'Lever', oracle: 'Oracle Recruiting', peopleforce: 'PeopleForce', recruitee: 'Recruitee', teamtailor: 'Teamtailor', smartrecruiters: 'SmartRecruiters', workable: 'Workable', workday: 'Workday', wwr: 'We Work Remotely', remotive: 'Remotive', nofluffjobs: 'No Fluff Jobs', jobgether: 'Jobgether', wellfound: 'Wellfound', linkedin: 'LinkedIn' };
+const SOURCES = { djinni: 'Djinni', dou: 'DOU', ashby: 'Ashby', bamboohr: 'BambooHR', breezy: 'Breezy', greenhouse: 'Greenhouse', lever: 'Lever', oracle: 'Oracle Recruiting', peopleforce: 'PeopleForce', recruitee: 'Recruitee', teamtailor: 'Teamtailor', smartrecruiters: 'SmartRecruiters', workable: 'Workable', workday: 'Workday', wwr: 'We Work Remotely', remotive: 'Remotive', nofluffjobs: 'No Fluff Jobs', jobgether: 'Jobgether', wellfound: 'Wellfound', linkedin: 'LinkedIn', himalayas: 'Himalayas' };
 
 function english(j) {
   let langs = j.languages;
