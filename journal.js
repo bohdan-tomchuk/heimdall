@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS seen (channel TEXT NOT NULL, ext_id TEXT NOT NULL, PR
 CREATE TABLE IF NOT EXISTS mail_state (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID`;
 
 const PROMPT = readFileSync(new URL('./prompts/mail.md', import.meta.url), 'utf8');
-const EVENTS = ['interview', 'test_task', 'offer', 'rejection', 'info', 'other'];
+const EVENTS = ['interview', 'test_task', 'offer', 'rejection', 'info', 'auto_reply', 'other'];
 const CONFIDENCE = ['high', 'medium', 'low'];
 const BODY_LIMIT = 3000;
 

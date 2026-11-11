@@ -86,7 +86,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const notion = notionClient(NOTION_TOKEN);
     const { applyStatuses } = await import('./status.js');
     await step('notion', async () => {
-      const parts = [await pushCards(app, notion, NOTION_DATA_SOURCE_ID), await pushMessages(app, notion, NOTION_MESSAGES_DS_ID), await applyStatuses(app, notion)];
+      const parts = [await pushCards(app, notion, NOTION_DATA_SOURCE_ID), await pushMessages(app, notion, NOTION_MESSAGES_DS_ID), await applyStatuses(app, notion, { ignoreDays: +(process.env.IGNORE_DAYS || 14) })];
       return { ...Object.fromEntries(parts.map((p, i) => [['cards', 'messages', 'status'][i], p])), failed: parts.reduce((n, p) => n + p.failed, 0), error: parts.find((p) => p.error)?.error };
     });
   }

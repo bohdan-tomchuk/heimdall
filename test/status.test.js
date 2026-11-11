@@ -53,10 +53,10 @@ test('interview and test task -> Співбесіди, offer -> Офер; the la
   A.equal(t.status(), 'Офер');
 });
 
-test('low confidence, outgoing and info Messages change nothing', async () => {
+test('low confidence, outgoing and auto-reply Messages change nothing', async () => {
   const t = setup();
   await pushCards(t.app, t.notion, 'ds');
-  t.mail('rejection', { conf: 'low' }); t.mail('offer', { dir: 'out' }); t.mail('info');
+  t.mail('rejection', { conf: 'low' }); t.mail('offer', { dir: 'out' }); t.mail('auto_reply');
   A.deepEqual(await applyStatuses(t.app, t.notion), { set: 0, manual: 0, failed: 0 });
   A.equal(t.patches.length, 0);
 });
@@ -93,4 +93,39 @@ test('a parallel pass that already set the same Status is not mistaken for a han
   A.deepEqual(await applyStatuses(t.app, t.notion), { set: 0, manual: 0, failed: 0 });
   t.mail('offer');
   A.equal(t.app.prepare('SELECT COUNT(*) n FROM manual_status').get().n, 0);
+});
+
+const days = (n) => ({ now: new Date(Date.now() + n * 86400e3) });
+
+test('a person\'s reply -> Контакт; a later info mail does not undo a stage set before it', async () => {
+  const t = setup();
+  await pushCards(t.app, t.notion, 'ds');
+  t.mail('info');
+  await applyStatuses(t.app, t.notion);
+  A.equal(t.status(), 'Контакт');
+  t.mail('interview'); t.mail('info'); // the interview stays the latest stage Message
+  await applyStatuses(t.app, t.notion);
+  A.equal(t.status(), 'Співбесіди');
+});
+
+test('no reply 14 days after the Application -> Ігнор; an auto-reply does not stop the clock; a later reply moves it on', async () => {
+  const t = setup();
+  await pushCards(t.app, t.notion, 'ds');
+  t.mail('auto_reply');
+  A.deepEqual(await applyStatuses(t.app, t.notion, days(13)), { set: 0, manual: 0, failed: 0 });
+  A.equal(t.status(), 'Подано');
+  await applyStatuses(t.app, t.notion, days(14));
+  A.equal(t.status(), 'Ігнор');
+  A.match(t.pages.p1['Auto status'].rich_text[0].text.content, /no reply 14\+ days/);
+  t.mail('info');
+  await applyStatuses(t.app, t.notion, days(20));
+  A.equal(t.status(), 'Контакт');
+});
+
+test('a Card without an Application never becomes Ігнор', async () => {
+  const t = setup();
+  t.app.exec('DELETE FROM applications');
+  await pushCards(t.app, t.notion, 'ds');
+  A.deepEqual(await applyStatuses(t.app, t.notion, days(60)), { set: 0, manual: 0, failed: 0 });
+  A.equal(t.status(), 'Нова');
 });
