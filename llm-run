@@ -1,0 +1,22 @@
+#!/bin/sh
+# Server LLM_CMD (installed as /usr/local/bin/llm-run on CT100): prompt on stdin, agy JSON answer on stdout.
+# Runs agy as the unprivileged llm user (its tools are denied in ~llm/.gemini/antigravity-cli/settings.json).
+# Models are tried in order; the next one only when the quota of this one is spent (quota pools differ: Claude+GPT-OSS vs Gemini).
+# Any other failure is returned as it is. Override the list with LLM_MODELS="a b c".
+cd /home/llm || exit 1
+MODELS=${LLM_MODELS:-"claude-sonnet-5-5-medium gemini-4-argon-high gemini-3.8-flash-medium"}
+P=$(cat)
+err=$(mktemp) || exit 1
+trap 'rm -f "$err"' EXIT
+for m in $MODELS; do
+  out=$(printf '%s' "$P" | runuser -u llm -- env HOME=/home/llm M="$m" sh -c 'exec /home/llm/.local/bin/agy -p "$(cat)" --model "$M" --output-format json' 2>"$err")
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    [ "$m" = "${MODELS%% *}" ] || logger -t llm-run "answered by fallback $m"
+    printf '%s\n' "$out"; exit 0
+  fi
+  grep -qi 'quota' "$err" || { cat "$err" >&2; exit "$rc"; }
+  logger -t llm-run "$m: quota spent"
+done
+cat "$err" >&2
+exit 3

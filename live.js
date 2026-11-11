@@ -228,7 +228,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (existsSync(boardsFile)) {
     const rows = loadBoards(boardsFile);
     const drivers = {};
-    const extractLlm = budgeted(common.llm, +(process.env.EXTRACT_PER_PASS || 20)); // vacancy pages read by the LLM, per pass
+    // Vacancy pages read by the LLM, per pass. A fact-copying task: LLM_CMD_EXTRACT may name a cheaper model than the Assessments use.
+    const extractCmd = process.env.LLM_CMD_EXTRACT || llmCmd;
+    const extractLlm = budgeted((prompt) => runCli(extractCmd, prompt), +(process.env.EXTRACT_PER_PASS || 20));
     for (const platform of new Set(rows.flatMap((r) => r.boards.map((b) => b.platform)))) {
       const drv = await import(`./drivers/${platform}.js`);
       // A blocked board fails its own pass; waiting out a ban here would starve Djinni/DOU behind the service timeout.

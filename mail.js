@@ -53,7 +53,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   app.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
   initDb(app, new DatabaseSync(':memory:'));
-  const llmCmd = process.env.LLM_CMD || DEFAULT_CMD;
+  // Sorting a mail into 7 events is light work: LLM_CMD_MAIL may name a cheaper model than the Assessments use.
+  const llmCmd = process.env.LLM_CMD_MAIL || process.env.LLM_CMD || DEFAULT_CMD;
   const gmail = gmailClient({ clientId: GMAIL_CLIENT_ID, clientSecret: GMAIL_CLIENT_SECRET, refreshToken: GMAIL_REFRESH_TOKEN });
   const llm = (p) => runCli(llmCmd, p);
   // Telegram alert when a channel fails 3 passes in a row (alerts.js); optional without a bot token.
