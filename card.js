@@ -110,10 +110,12 @@ export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<
 
 // Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested); callback_data carries the Vacancy key.
 // ✅ / 🙈 keep a mark once pressed; ⏳ replaces 🔁 while a Draft is being generated.
+// Telegram caps callback_data at 64 bytes; a longer key is sent as `kind:#` and the bot finds the Card by the pressed message.
+const cb = (kind, source, id) => { const d = `${kind}:${source}:${id}`; return Buffer.byteLength(d) > 64 ? `${kind}:#` : d; };
 export const cardMarkup = (source, id, { applied, dismissed, busy } = {}) => ({ reply_markup: { inline_keyboard: [[
-  { text: busy ? '⏳' : '🔁', callback_data: `rd:${source}:${id}` },
-  { text: applied ? '✅ Подано ✔' : '✅ Подав', callback_data: `ap:${source}:${id}` },
-  { text: dismissed ? '🙈 Відхилено ✔' : '🙈 Не цікаво', callback_data: `ni:${source}:${id}` },
+  { text: busy ? '⏳' : '🔁', callback_data: cb('rd', source, id) },
+  { text: applied ? '✅ Подано ✔' : '✅ Подав', callback_data: cb('ap', source, id) },
+  { text: dismissed ? '🙈 Відхилено ✔' : '🙈 Не цікаво', callback_data: cb('ni', source, id) },
 ]] } });
 
 // The Card as it should look now: Facts, Assessments, the latest Draft, Twins folded in.

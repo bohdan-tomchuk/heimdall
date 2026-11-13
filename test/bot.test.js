@@ -155,6 +155,16 @@ test('✅ creates one Application holding the latest Draft; a forwarded final te
   A.match(t.prompts.at(-1), /Моя фінальна версія/);
 });
 
+test('✅ works for a board Vacancy whose id is text (Ashby UUID)', async () => {
+  const t = setup();
+  const id = '775094bc-d735-4d6f-bc21-3d2e7b1f2ff5';
+  t.app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('ashby', ?, 'Full-stack', 'x', 'u')").run(id);
+  t.app.prepare("INSERT INTO cards VALUES ('ashby', ?, 410)").run(id);
+  A.equal(await handleUpdate(press(OWNER, OWNER, `ap:ashby:${id}`), t.deps), true);
+  A.equal(t.app.prepare("SELECT stage FROM applications WHERE source = 'ashby' AND id = ?").get(id).stage, 'подано');
+  A.deepEqual(buttons(t.markups.at(-1).extra), ['🔁', '✅ Подано ✔', '🙈 Не цікаво']);
+});
+
 test('✅ after a regeneration saves the regenerated Draft', async () => {
   const t = setup();
   await handleUpdate(press(), t.deps);
@@ -179,4 +189,24 @@ test('✅ and 🙈 ignore everyone but the owner', async () => {
   const t = setup();
   for (const d of ['ap:djinni:7', 'ni:djinni:7']) A.equal(await handleUpdate(press(99, OWNER, d), t.deps), false);
   A.equal(t.app.prepare('SELECT count(*) n FROM applications').get().n + t.app.prepare('SELECT count(*) n FROM dismissals').get().n, 0);
+});
+
+test('✅ works for a Himalayas Card, whose text id holds slashes', async () => {
+  const t = setup();
+  const id = 'acme/jobs/senior-dev-1';
+  t.app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('himalayas', ?, 'Dev', 'x', 'u')").run(id);
+  A.equal(await handleUpdate(press(OWNER, OWNER, `ap:himalayas:${id}`), t.deps), true);
+  A.equal(t.app.prepare("SELECT count(*) n FROM applications WHERE source = 'himalayas' AND id = ?").get(id).n, 1);
+});
+
+test('a Card whose key is over 64 bytes gets short buttons and is resolved by its message', async () => {
+  const t = setup();
+  const id = 'acme/jobs/' + 'x'.repeat(60);
+  t.app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('himalayas', ?, 'Dev', 'x', 'u')").run(id);
+  t.app.prepare("INSERT INTO cards VALUES ('himalayas', ?, 777)").run(id);
+  const data = cardMarkup('himalayas', id).reply_markup.inline_keyboard[0][1].callback_data;
+  A.equal(data, 'ap:#');
+  const u = press(OWNER, OWNER, data); u.callback_query.message.message_id = 777;
+  A.equal(await handleUpdate(u, t.deps), true);
+  A.equal(t.app.prepare("SELECT count(*) n FROM applications WHERE id = ?").get(id).n, 1);
 });

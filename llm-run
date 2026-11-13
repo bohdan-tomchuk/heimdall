@@ -8,7 +8,10 @@ MODELS=${LLM_MODELS:-"claude-sonnet-5-5-medium gemini-4-argon-high gemini-3.8-fl
 P=$(cat)
 err=$(mktemp) || exit 1
 trap 'rm -f "$err"' EXIT
+STATE=${LLM_STATE:-/run}
 for m in $MODELS; do
+  # A model whose quota was spent in the last 15 min is skipped: no point in a failing call for every vacancy.
+  if [ -n "$(find "$STATE/llm-run.spent.$m" -mmin -15 2>/dev/null)" ]; then echo "$m: quota spent (cached)" >>"$err"; continue; fi
   out=$(printf '%s' "$P" | runuser -u llm -- env HOME=/home/llm M="$m" sh -c 'exec /home/llm/.local/bin/agy -p "$(cat)" --model "$M" --output-format json' 2>"$err")
   rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -16,6 +19,7 @@ for m in $MODELS; do
     printf '%s\n' "$out"; exit 0
   fi
   grep -qi 'quota' "$err" || { cat "$err" >&2; exit "$rc"; }
+  touch "$STATE/llm-run.spent.$m"
   logger -t llm-run "$m: quota spent"
 done
 cat "$err" >&2

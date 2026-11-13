@@ -58,10 +58,14 @@ export async function handleUpdate(update, { app, owner, send, edit, setMarkup, 
 
   let key, previous = '', comment = '';
   if (cb) {
-    const m = /^(rd|ap|ni):([a-z]+):(\d+)$/.exec(cb.data ?? '');
+    const m = /^(rd|ap|ni):(?:([a-z]+):([\w./-]+)|#)$/.exec(cb.data ?? ''); // board sources (Ashby, Lever, Himalayas) have text ids, Himalayas with slashes; `kind:#` = key too long for Telegram, found by the pressed message
     if (!m) return false;
     const [, kind, source, id] = m;
-    key = { source, id: +id };
+    if (source) key = { source, id: /^\d+$/.test(id) ? +id : id };
+    else {
+      key = app.prepare('SELECT source, id FROM cards WHERE message_id = ?').get(cb.message?.message_id);
+      if (!key) { await answer(cb.id).catch(() => {}); return false; }
+    }
     await answer(cb.id).catch(() => {});
     if (kind !== 'rd') {
       if (!app.prepare('SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(key.source, key.id)) return false;
