@@ -15,6 +15,7 @@ import { findTwin } from './twin.js';
 import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
 import { APPLICATION_DDL, REDRAFT_DDL, styleSamples, cardState } from './applications.js';
+import { RECRUITER_DDL } from './recruiter.js';
 import { runBoards, loadBoards } from './boards.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
@@ -54,7 +55,7 @@ export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer si
 export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMARY KEY, ok_at TEXT NOT NULL) WITHOUT ROWID';
 
 export function initDb(app, raw) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL + ';' + REDRAFT_DDL);
+  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL + ';' + REDRAFT_DDL + ';' + RECRUITER_DDL);
   ensureJobsColumns(app);
   if (!app.prepare('PRAGMA table_info(live)').all().some((c) => c.name === 'board')) app.exec('ALTER TABLE live ADD COLUMN board TEXT');
   raw.exec(RAW_DDL);
@@ -69,10 +70,10 @@ export function initDb(app, raw) {
 //       silent(item) -> bool (optional): no Card for this discovered item; default: the first pass of the Source;
 //       wanted(job) -> bool (optional): the job is worth a Card; default: the Segment;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
-export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, silent, wanted = inSegment, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
+export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, silent, forceSilent = false, wanted = inSegment, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
   initDb(app, raw);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
-  const isSilent = silent ?? (() => first);
+  const isSilent = forceSilent ? () => true : (silent ?? (() => first));
   // A job stored as closed but back in the feed was reopened (same id): fetch it again.
   const known = (id) => {
     if (app.prepare('SELECT 1 FROM live WHERE source = ? AND id = ?').get(source, id)) return true;
@@ -149,12 +150,16 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
         const j = parse({ id, url: p.url, html: gunzipSync(p.html).toString('utf8'), fetchedAt: p.fetched_at, board: row.board });
         j.id = id; j.source = source; j.fetched_at = p.fetched_at; j.board = row.board; j.in_export = +wanted(j);
         app.prepare(JOBS_INSERT).run(...jobValues(j));
-        const carded = !!j.in_export && j.is_active && !row.silent;
+        const carded = !!j.in_export && j.is_active && !row.silent && !forceSilent;
         let profile = null;
         if (carded && loadProfile) { try { profile = loadProfile(); } catch { /* no profile: no experience filter */ } }
         move(carded && !exceedsExperience(profile, j) ? 'ready' : 'done');
       }
       if (state === 'ready') {
+        if (forceSilent) {
+          move('done');
+          continue;
+        }
         const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(source, id);
         const twin = findTwin(j, twinCandidates(j));
         if (twin) {
@@ -173,7 +178,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
       log(`${source} ${id} stuck at ${state}: ${e.message}`);
     }
   }
-  if (llm) { // Cards sent without Assessments (LLM was down): fill them in by editing the Card
+  if (llm && !forceSilent) { // Cards sent without Assessments (LLM was down): fill them in by editing the Card
     const pending = app.prepare(`SELECT j.*, c.message_id FROM cards c JOIN jobs j ON j.source = c.source AND j.id = c.id
       WHERE c.source = ? AND c.message_id > 0 AND NOT EXISTS (SELECT 1 FROM assessments a WHERE a.source = c.source AND a.id = c.id)
       ORDER BY c.id`).all(source);
@@ -198,25 +203,29 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { sendMessage, editMessageText } = await import('./telegram.js');
   const { runCli, DEFAULT_CMD, budgeted } = await import('./llm.js');
   const { readFileSync, existsSync } = await import('node:fs');
+  const forceSilent = process.env.SILENT === '1' || process.argv.includes('--silent');
   const cvFile = process.env.CV_FILE ?? 'cv/cv.json';
-  let cv;
-  try { cv = readFileSync(cvFile, 'utf8'); } catch { console.error(`CV not found at ${cvFile} (set CV_FILE; the CV stays outside git)`); process.exit(1); }
+  let cv = '';
+  if (!forceSilent) {
+    try { cv = readFileSync(cvFile, 'utf8'); } catch { console.error(`CV not found at ${cvFile} (set CV_FILE; the CV stays outside git)`); process.exit(1); }
+  }
   const llmCmd = process.env.LLM_CMD || DEFAULT_CMD;
   const { TELEGRAM_BOT_TOKEN: token, OWNER_CHAT_ID: chat } = process.env;
-  if (!token || !chat) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
+  if (!forceSilent && (!token || !chat)) { console.error('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID'); process.exit(1); }
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
+  if (forceSilent) log('SILENT mode: catch-up into DB without LLM calls or Telegram Cards');
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   const raw = new DatabaseSync(process.env.RAW_DB ?? 'raw.db');
   const lists = { agencies: loadList(process.env.AGENCY_LIST ?? 'lists/agencies.txt') };
   for (const db of [app, raw]) db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
   const common = {
-    app, raw, lists, log,
-    fetchText: async (url) => {
+    app, raw, lists, log, forceSilent,
+    fetchText: forceSilent ? null : async (url) => {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.text();
     },
-    llm: (prompt) => runCli(llmCmd, prompt),
+    llm: forceSilent ? null : (prompt) => runCli(llmCmd, prompt),
     model: llmCmd,
     cv,
     loadProfile: () => loadProfile(process.env.PROFILE_FILE ?? 'profile.json'),
@@ -230,7 +239,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const drivers = {};
     // Vacancy pages read by the LLM, per pass. A fact-copying task: LLM_CMD_EXTRACT may name a cheaper model than the Assessments use.
     const extractCmd = process.env.LLM_CMD_EXTRACT || llmCmd;
-    const extractLlm = budgeted((prompt) => runCli(extractCmd, prompt), +(process.env.EXTRACT_PER_PASS || 20));
+    const extractLlm = forceSilent ? null : budgeted((prompt) => runCli(extractCmd, prompt), +(process.env.EXTRACT_PER_PASS || 20));
     for (const platform of new Set(rows.flatMap((r) => r.boards.map((b) => b.platform)))) {
       const drv = await import(`./drivers/${platform}.js`);
       // A blocked board fails its own pass; waiting out a ban here would starve Djinni/DOU behind the service timeout.
@@ -273,9 +282,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       log(`${source} pass failed: ${e.message}`);
     }
   }
-  // Dashboard: optional, skipped without a Notion token.
+  // Dashboard: optional, skipped without a Notion token or during a silent recovery pass.
   const { NOTION_TOKEN, NOTION_DATA_SOURCE_ID } = process.env;
-  if (NOTION_TOKEN && NOTION_DATA_SOURCE_ID) {
+  if (!forceSilent && NOTION_TOKEN && NOTION_DATA_SOURCE_ID) {
     const { pushCards, notionClient } = await import('./notion.js');
     log('notion push:', await pushCards(app, notionClient(NOTION_TOKEN), NOTION_DATA_SOURCE_ID));
   }

@@ -2,25 +2,31 @@
 # Server LLM_CMD (installed as /usr/local/bin/llm-run on CT100): prompt on stdin, agy JSON answer on stdout.
 # Runs agy as the unprivileged llm user (its tools are denied in ~llm/.gemini/antigravity-cli/settings.json).
 # Models are tried in order; the next one only when the quota of this one is spent (quota pools differ: Claude+GPT-OSS vs Gemini).
-# Any other failure is returned as it is. Override the list with LLM_MODELS="a b c".
+# Any other failure is returned as it is. Override the list with LLM_MODELS="Model A|Model B".
 cd /home/llm || exit 1
-MODELS=${LLM_MODELS:-"claude-sonnet-5-5-medium gemini-4-argon-high gemini-3.8-flash-medium"}
+MODELS=${LLM_MODELS:-"Claude Sonnet 5.5 (Medium)|Gemini 4 Neon (High)|Gemini 4 Carbon (Medium)"}
 P=$(cat)
 err=$(mktemp) || exit 1
 trap 'rm -f "$err"' EXIT
 STATE=${LLM_STATE:-/run}
+OLD_IFS=$IFS
+IFS='|'
 for m in $MODELS; do
+  IFS=$OLD_IFS
+  key=$(printf '%s' "$m" | tr -cs 'A-Za-z0-9._-' '_')
   # A model whose quota was spent in the last 15 min is skipped: no point in a failing call for every vacancy.
-  if [ -n "$(find "$STATE/llm-run.spent.$m" -mmin -15 2>/dev/null)" ]; then echo "$m: quota spent (cached)" >>"$err"; continue; fi
-  out=$(printf '%s' "$P" | runuser -u llm -- env HOME=/home/llm M="$m" sh -c 'exec /home/llm/.local/bin/agy -p "$(cat)" --model "$M" --output-format json' 2>"$err")
+  if [ -n "$(find "$STATE/llm-run.spent.$key" -mmin -15 2>/dev/null)" ]; then echo "$m: quota spent (cached)" >>"$err"; IFS='|'; continue; fi
+  out=$(printf '%s' "$P" | runuser -u llm -- env HOME=/home/llm M="$m" sh -c 'exec /home/llm/.local/bin/agy -p "$(cat)" --model "$M" --output-format json --disable-slash-commands' 2>"$err")
   rc=$?
   if [ "$rc" -eq 0 ]; then
-    [ "$m" = "${MODELS%% *}" ] || logger -t llm-run "answered by fallback $m"
+    [ "$m" = "${MODELS%%|*}" ] || logger -t llm-run "answered by fallback $m"
     printf '%s\n' "$out"; exit 0
   fi
   grep -qi 'quota' "$err" || { cat "$err" >&2; exit "$rc"; }
-  touch "$STATE/llm-run.spent.$m"
+  touch "$STATE/llm-run.spent.$key"
   logger -t llm-run "$m: quota spent"
+  IFS='|'
 done
+IFS=$OLD_IFS
 cat "$err" >&2
 exit 3

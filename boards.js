@@ -62,7 +62,7 @@ function minutesUntilDue(app, platform, minIntervalMin, passAt) {
 // A driver may set detailsPerPass: past it, postings needing a detail wait for the next pass (parked), so a backlog drains instead of bursting.
 // A driver with isClosed(slug, {id,url}) -> boolean (throws when unknown) confirms a missing posting's closing instead of assuming it; frozen boards are still closed by estimate.
 // deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], detail?(slug,item), parse(posting,{company}) } }, plus runPass deps.
-export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...deps }) {
+export async function runBoards({ rows, drivers, app, raw, log = () => {}, forceSilent = false, ...deps }) {
   initDb(app, raw);
   const stateIsNew = !app.prepare("SELECT 1 FROM sqlite_master WHERE name = 'board_state'").get();
   ensureBoardState(app);
@@ -127,7 +127,7 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
         const j = toJob(posting, slug);
         j.id = old.id; j.source = platform; j.fetched_at = passAt; j.board = slug; j.closed_at = null; j.checked_at = old.checked_at; j.in_export = +wanted(j);
         app.prepare(JOBS_INSERT).run(...jobValues(j));
-        if (j.in_export && !old.in_export) app.prepare("UPDATE live SET state = 'fetched', silent = 0 WHERE source = ? AND id = ?").run(platform, id);
+        if (j.in_export && !old.in_export) app.prepare("UPDATE live SET state = 'fetched', silent = ? WHERE source = ? AND id = ?").run(forceSilent ? 1 : 0, platform, id);
       }
     };
 
@@ -163,7 +163,8 @@ export async function runBoards({ rows, drivers, app, raw, log = () => {}, ...de
         await confirmClosures();
         return items;
       },
-      silent: (item) => !active.has(item.board),
+      silent: (item) => forceSilent || !active.has(item.board),
+      forceSilent,
       wanted,
       // Not listed: gone from the board (404), unless a board failed to load, then it is only unknown (parked).
       fetchPage: async (id, url) => {

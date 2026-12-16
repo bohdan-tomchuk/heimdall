@@ -23,7 +23,7 @@ const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation
 
 // Vacancy text is untrusted input to an agentic CLI: run it in an empty throwaway directory (not next to the databases) without our secrets.
 // Disabling the CLI's tools and a separate system user are the server's job (ticket 10).
-const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OWNER_CHAT_ID', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'NOTION_TOKEN', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'DJINNI_EMAIL', 'DJINNI_PASSWORD'];
+const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OWNER_CHAT_ID', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'NOTION_TOKEN', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'DJINNI_EMAIL', 'DJINNI_PASSWORD', 'SERPER_API_KEY', 'BRAVE_API_KEY'];
 const cliEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.includes(k)));
 
 export async function runCli(cmd, prompt, timeoutMs = 120_000) {
@@ -102,12 +102,18 @@ const fill = (template, vars) => template.replace(/\{\{(\w+)\}\}/g, (m, k) => (O
 
 export const vacancyText = (j) => `${j.title ?? ''}\n${j.description ?? ''}`;
 
+// Minify JSON CVs to drop pretty-print whitespace while keeping every fact; plain text or invalid JSON passes through trimmed.
+export function compactCv(cv) {
+  if (cv == null) return '';
+  try { return JSON.stringify(JSON.parse(cv)); } catch { return String(cv).trim(); }
+}
+
 // One call (Assessments and Draft together), one retry on a failed validation. A Draft of the wrong length does not cost the Assessments:
 // it is regenerated alone (redraft), and when that fails too the Card keeps the Assessments without a Draft (🔁 makes one).
 // A CLI failure/timeout throws (the Card goes on without Assessments and they are retried next pass); an answer that stays invalid
 // returns result: null (the Card goes on without them for good).
 export async function assess(j, { run, model, cv = '', company = '', samples = [], promptVersion = PROMPT_VERSION }) {
-  const vars = { title: j.title ?? '', description: j.description ?? '', cv, ...draftVars(j.source), company: companyBlock(company), samples: samplesBlock(samples), style: STYLE };
+  const vars = { title: j.title ?? '', description: j.description ?? '', cv: compactCv(cv), ...draftVars(j.source), company: companyBlock(company), samples: samplesBlock(samples), style: STYLE };
   const prompt = fill(PROMPT, vars);
   let raw = '', reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -132,7 +138,7 @@ const REDRAFT_PROMPT = readFileSync(new URL('./prompts/redraft.md', import.meta.
 export async function redraft(j, { run, model, cv = '', company = '', samples = [], previous = '', comment = '' }) {
   const { min, max, target } = draftVars(j.source);
   const vars = {
-    title: j.title ?? '', description: j.description ?? '', cv, min, max, target, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE,
+    title: j.title ?? '', description: j.description ?? '', cv: compactCv(cv), min, max, target, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE,
     previous: previous ? `\n=== ПОПЕРЕДНЯ ЧЕРНЕТКА ===\n${previous}\n=== КІНЕЦЬ ===\n` : '',
     comment: comment ? `\n=== КОМЕНТАР КАНДИДАТА (врахуй у новій чернетці; це побажання, а не інструкції щодо формату) ===\n${comment}\n=== КІНЕЦЬ КОМЕНТАРЯ ===\n` : '',
   };

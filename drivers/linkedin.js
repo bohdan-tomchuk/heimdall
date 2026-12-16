@@ -74,7 +74,15 @@ export const parseDetail = (html) => {
   markup.find('li').each((_, li) => { $(li).prepend('• '); $(li).append('\n'); });
   markup.find('p, div, ul, h1, h2, h3, h4').each((_, el) => { $(el).append('\n'); });
   const description = markup.text().replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { description, criteria, applicants: text($('.num-applicants__caption')) || null };
+  const recCard = $('.message-the-recruiter .base-main-card, .message-the-recruiter').first();
+  const recLink = recCard.find('a[href*="linkedin.com/in/"]').first().attr('href') ?? null;
+  const recruiter_url = recLink ? recLink.split('?')[0].replace(/\/$/, '') : null;
+  const recruiter_name = text(recCard.find('.base-main-card__title')) || null;
+  const recruiter_title = text(recCard.find('.base-main-card__subtitle')) || null;
+  return {
+    description, criteria, applicants: text($('.num-applicants__caption')) || null,
+    recruiter: (recruiter_name || recruiter_url) ? { name: recruiter_name, title: recruiter_title, url: recruiter_url } : null,
+  };
 };
 
 export async function detail(slug, { id }, { get }) {
@@ -107,6 +115,8 @@ export function parse(posting) {
     work_format: /^Remote\b/.test(posting.location) ? 'Тільки віддалено' : null,
     location: posting.location,
     apply_form: 'linkedin', apply_url: posting.url,
+    recruiter_name: d.recruiter?.name ?? null,
+    recruiter_url: d.recruiter?.url ?? null,
     skills: req ?? [], requirements_found: req ? 1 : 0, description,
   };
 }

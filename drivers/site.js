@@ -6,7 +6,37 @@
 import * as cheerio from 'cheerio';
 import { blockText, usd } from '../lib.js';
 import { requirements, experienceYears } from './dou.js';
+import { classify } from '../classifier.js';
 import { extract } from '../llm.js';
+
+const NOT_RN = '(?![\\s-]*native)';
+// Unambiguous JS/TS/Node/web-frontend stack tokens in any case.
+const STACK_TEXT_RE = new RegExp(
+  `\\b(node\\.?js|nodejs|nest\\.?js|nestjs|express\\.?js|expressjs|fastify|koa\\.?js|hapi\\.?js|adonis\\.?js|trpc` +
+  `|react\\.?js${NOT_RN}|reactjs${NOT_RN}|next\\.?js|nextjs|vue(?:\\.?js)?|vuejs|nuxt(?:\\.?js)?|nuxtjs|angular(?:js)?` +
+  `|javascript|typescript|ecmascript)\\b`,
+  'i',
+);
+// Capitalized stack tokens in prose (dodges "react to", "express interest", "node of a graph").
+const STACK_CASE_RE = new RegExp(`\\b(Node|Nest|Express|React${NOT_RN})\\b`);
+// Broader JS/TS/web-dev role signals when present in the heading or URL slug.
+const TITLE_SIGNAL_RE = new RegExp(
+  `\\b(node|nest|react${NOT_RN}|vue|nuxt|next\\.?js|nextjs|angular|js|ts|javascript|typescript|full[\\s-]?stack|front[\\s-]?end)\\b`,
+  'i',
+);
+
+// Fast zero-false-negative pre-filter for html:... career pages before spending an LLM extract() call.
+// Returns false only when heading, URL and text have zero JS/TS/Node/React/Vue/Angular/Fullstack/Frontend signals.
+export function mightBeInSegment(heading, text, url = '') {
+  const h = heading ?? '';
+  const t = text ?? '';
+  const u = String(url ?? '').replace(/[_/-]+/g, ' ');
+  if (TITLE_SIGNAL_RE.test(h) || TITLE_SIGNAL_RE.test(u)) return true;
+  if (STACK_TEXT_RE.test(h) || STACK_TEXT_RE.test(t) || STACK_CASE_RE.test(t)) return true;
+  const skills = requirements(t) ?? [];
+  if (skills.length && TITLE_SIGNAL_RE.test(skills.join(' '))) return true;
+  return classify({ title: h, skills, description: t }).stack_tier !== null;
+}
 
 export const platform = 'site';
 export const isBanned = () => false;
@@ -231,7 +261,6 @@ const html = (slug) => {
     },
     // The page text (without scripts and site chrome) is the description; the LLM reads title, location, remote and salary from it.
     async detail(get, { id, url }, { llm }) {
-      if (llm?.left?.() === 0) throw new Error('LLM budget for this pass is spent, next pass');
       const r = await get(id, url);
       if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
       const $ = cheerio.load(r.html);
@@ -239,8 +268,12 @@ const html = (slug) => {
       // Site chrome only: a <header> inside the article is where many pages keep the title and location.
       $('nav, header, footer').filter((_, e) => !$(e).parents('main, article').length).remove();
       const text = blockText($('main').length ? $('main') : $('body'));
-      const { result, promptVersion } = await extract(text, { run: llm });
       const heading = $('h1').first().text().trim() || $('title').first().text().trim() || null; // the title if the LLM fails
+      if (!llm || !mightBeInSegment(heading, text, url)) {
+        return { heading, text, extracted: null, prompt_version: null };
+      }
+      if (llm.left?.() === 0) throw new Error('LLM budget for this pass is spent, next pass');
+      const { result, promptVersion } = await extract(text, { run: llm });
       return { heading, text, extracted: result, prompt_version: promptVersion };
     },
     parse(p) {

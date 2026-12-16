@@ -8,6 +8,7 @@ import { redraft } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
 import { renderDraft, cardMarkup, cardText } from './card.js';
 import { APPLICATION_DDL, REDRAFT_DDL, apply, dismiss, cardState, latestDraft, styleSamples, rememberFinalPrompt, finalPromptOf, saveFinalText, rememberReasonPrompt, reasonPromptOf, saveReason } from './applications.js';
+import { RECRUITER_DDL, findRecruiters, getCachedRecruiters, saveRecruiters, renderRecruiters, recruiterMarkup } from './recruiter.js';
 
 export const STATE_DDL = 'CREATE TABLE IF NOT EXISTS bot_state (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID';
 
@@ -41,8 +42,8 @@ async function cardAction(kind, key, { app, send }) {
 }
 
 // deps: app, owner (chat id), send(text, extra) -> {message_id}, edit(messageId, text, extra), setMarkup(messageId, extra), answer(callbackId),
-//       lists (for the Card text), llm(prompt), model, cv, fetchText (optional), log.
-export async function handleUpdate(update, { app, owner, send, edit, setMarkup, answer, lists = {}, llm, model, cv = '', fetchText, log = () => {} }) {
+//       lists (for the Card text), llm(prompt), model, recruiterLlm(prompt) (optional, defaults to llm), recruiterModel (optional, defaults to model), cv, fetchText (optional), searchRecruiters (optional), log.
+export async function handleUpdate(update, { app, owner, send, edit, setMarkup, answer, lists = {}, llm, model, recruiterLlm = llm, recruiterModel = model, cv = '', fetchText, searchRecruiters, log = () => {} }) {
   const cb = update.callback_query;
   const msg = update.message;
   const chat = cb ? cb.message?.chat?.id : msg?.chat?.id;
@@ -51,29 +52,68 @@ export async function handleUpdate(update, { app, owner, send, edit, setMarkup, 
 
   // The Card's message, when it has one: its buttons and text are the feedback for the Owner's presses.
   const cardMessage = ({ source, id }) => app.prepare('SELECT message_id FROM cards WHERE source = ? AND id = ?').get(source, id)?.message_id || 0;
-  const showMarkup = async (key, busy = false) => {
+  const showMarkup = async (key, opts = {}) => {
     const mid = cardMessage(key);
-    if (mid) await setMarkup(mid, cardMarkup(key.source, key.id, { ...cardState(app, key), busy })).catch((e) => log(`${key.source} ${key.id} buttons failed: ${e.message}`));
+    const flags = typeof opts === 'boolean' ? { busy: opts } : opts;
+    if (mid) await setMarkup(mid, cardMarkup(key.source, key.id, { ...cardState(app, key), ...flags })).catch((e) => log(`${key.source} ${key.id} buttons failed: ${e.message}`));
   };
 
   let key, previous = '', comment = '';
   if (cb) {
-    const m = /^(rd|ap|ni):(?:([a-z]+):([\w./-]+)|#)$/.exec(cb.data ?? ''); // board sources (Ashby, Lever, Himalayas) have text ids, Himalayas with slashes; `kind:#` = key too long for Telegram, found by the pressed message
+    const m = /^(rd|ap|ni|rc|rr):(?:([a-z]+):([\w./-]+)|#)$/.exec(cb.data ?? ''); // board sources (Ashby, Lever, Himalayas) have text ids, Himalayas with slashes; `kind:#` = key too long for Telegram, found by the pressed message
     if (!m) return false;
     const [, kind, source, id] = m;
     if (source) key = { source, id: /^\d+$/.test(id) ? +id : id };
     else {
-      key = app.prepare('SELECT source, id FROM cards WHERE message_id = ?').get(cb.message?.message_id);
+      const table = kind === 'rr' ? 'recruiters' : 'cards';
+      key = app.prepare(`SELECT source, id FROM ${table} WHERE message_id = ?`).get(cb.message?.message_id);
       if (!key) { await answer(cb.id).catch(() => {}); return false; }
     }
     await answer(cb.id).catch(() => {});
-    if (kind !== 'rd') {
+    if (kind === 'ap' || kind === 'ni') {
       if (!app.prepare('SELECT 1 FROM jobs WHERE source = ? AND id = ?').get(key.source, key.id)) return false;
       try {
         await cardAction(kind, key, { app, send });
         await showMarkup(key);
       } catch (e) {
         log(`${key.source} ${key.id} ${kind} failed: ${e.message}`);
+      }
+      return true;
+    }
+    if (kind === 'rc' || kind === 'rr') {
+      const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(key.source, key.id);
+      if (!j) return false;
+      app.exec(RECRUITER_DDL);
+      const card = cardMessage(key);
+      const refresh = kind === 'rr';
+      if (!refresh) {
+        const cached = getCachedRecruiters(app, key);
+        if (cached) {
+          const extra = { ...(card ? { reply_to_message_id: card } : {}), ...recruiterMarkup(key.source, key.id) };
+          const sent = await send(renderRecruiters(j, cached), extra);
+          if (sent?.message_id) saveRecruiters(app, key, cached, sent.message_id);
+          return true;
+        }
+      }
+      const replyMid = refresh ? cb.message?.message_id : 0;
+      if (refresh && replyMid) await setMarkup(replyMid, recruiterMarkup(key.source, key.id, { busy: true })).catch(() => {});
+      else await showMarkup(key, { findingRecruiter: true });
+      try {
+        const data = await findRecruiters(j, { llm: recruiterLlm, model: recruiterModel, cv, ...(searchRecruiters ? { search: searchRecruiters } : {}), log });
+        const markup = recruiterMarkup(key.source, key.id);
+        if (refresh && replyMid) {
+          await edit(replyMid, renderRecruiters(j, data), markup);
+          saveRecruiters(app, key, data, replyMid);
+        } else {
+          const sent = await send(renderRecruiters(j, data), { ...(card ? { reply_to_message_id: card } : {}), ...markup });
+          saveRecruiters(app, key, data, sent?.message_id ?? null);
+          await showMarkup(key);
+        }
+      } catch (e) {
+        log(`${key.source} ${key.id} recruiter search failed: ${e.message}`);
+        if (refresh && replyMid) await setMarkup(replyMid, recruiterMarkup(key.source, key.id)).catch(() => {});
+        else await showMarkup(key);
+        await send('Не вдалося знайти рекрутера, спробуй ще раз.').catch(() => {});
       }
       return true;
     }
@@ -150,19 +190,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let cv;
   try { cv = readFileSync(cvFile, 'utf8'); } catch { console.error(`CV not found at ${cvFile}`); process.exit(1); }
   const llmCmd = process.env.LLM_CMD || DEFAULT_CMD;
+  const recruiterCmd = process.env.LLM_CMD_RECRUITER || llmCmd;
   const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
   const app = new DatabaseSync(process.env.APP_DB ?? 'app.db');
   app.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
-  app.exec(STATE_DDL + ';' + REDRAFT_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL);
+  app.exec(STATE_DDL + ';' + REDRAFT_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL + ';' + RECRUITER_DDL);
   const { loadList } = await import('./facts.js');
   const deps = {
-    app, owner, cv, log, model: llmCmd,
+    app, owner, cv, log, model: llmCmd, recruiterModel: recruiterCmd,
     lists: { agencies: loadList(process.env.AGENCY_LIST ?? 'lists/agencies.txt') },
     send: (text, extra) => sendMessage(token, owner, text, extra),
     edit: (messageId, text, extra) => editMessageText(token, owner, messageId, text, extra),
     setMarkup: (messageId, extra) => editMessageReplyMarkup(token, owner, messageId, extra),
     answer: (id) => answerCallbackQuery(token, id),
     llm: (prompt) => runCli(llmCmd, prompt),
+    recruiterLlm: (prompt) => runCli(recruiterCmd, prompt),
     fetchText: async (url) => {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

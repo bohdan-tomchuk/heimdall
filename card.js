@@ -78,10 +78,13 @@ function assessmentLines(a, withQuotes = true) {
   return withQuotes && quotes.length ? [...lines, `<blockquote expandable>${quotes.join('\n')}</blockquote>`] : lines;
 }
 
-// Links of one Vacancy: its page on the Source and, for an external form, the form itself.
+// Links of one Vacancy: its page on the Source, external apply form, and direct recruiter if known from the posting page.
 const linkLines = (j) => [
   link(j.url, `Вакансія на ${SOURCES[j.source] ?? j.source ?? 'Джерелі'}`),
   j.apply_form === 'external' && link(j.apply_url, 'Зовнішня форма подачі'),
+  j.recruiter_url
+    ? link(j.recruiter_url, j.recruiter_name ? `Рекрутер: ${j.recruiter_name}` : 'Рекрутер на LinkedIn')
+    : (j.recruiter_name ? `Рекрутер: ${esc(j.recruiter_name)}` : null),
 ].filter(Boolean);
 
 // The Draft sits at the end of the Card in a <pre> block, so one tap copies exactly the text to paste.
@@ -108,15 +111,20 @@ export function renderCard(j, f, twins = [], assessments = null) {
 
 export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<pre>${esc(draft)}</pre>`;
 
-// Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested); callback_data carries the Vacancy key.
-// ✅ / 🙈 keep a mark once pressed; ⏳ replaces 🔁 while a Draft is being generated.
+// Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested, 🔍 find recruiter); callback_data carries the Vacancy key.
+// ✅ / 🙈 keep a mark once pressed; ⏳ replaces 🔁 while a Draft is being generated or 🔍 while searching for recruiters.
 // Telegram caps callback_data at 64 bytes; a longer key is sent as `kind:#` and the bot finds the Card by the pressed message.
 const cb = (kind, source, id) => { const d = `${kind}:${source}:${id}`; return Buffer.byteLength(d) > 64 ? `${kind}:#` : d; };
-export const cardMarkup = (source, id, { applied, dismissed, busy } = {}) => ({ reply_markup: { inline_keyboard: [[
-  { text: busy ? '⏳' : '🔁', callback_data: cb('rd', source, id) },
-  { text: applied ? '✅ Подано ✔' : '✅ Подав', callback_data: cb('ap', source, id) },
-  { text: dismissed ? '🙈 Відхилено ✔' : '🙈 Не цікаво', callback_data: cb('ni', source, id) },
-]] } });
+export const cardMarkup = (source, id, { applied, dismissed, busy, findingRecruiter } = {}) => ({ reply_markup: { inline_keyboard: [
+  [
+    { text: busy ? '⏳' : '🔁', callback_data: cb('rd', source, id) },
+    { text: applied ? '✅ Подано ✔' : '✅ Подав', callback_data: cb('ap', source, id) },
+    { text: dismissed ? '🙈 Відхилено ✔' : '🙈 Не цікаво', callback_data: cb('ni', source, id) },
+  ],
+  [
+    { text: findingRecruiter ? '⏳ Шукаю рекрутера…' : '🔍 Рекрутер', callback_data: cb('rc', source, id) },
+  ],
+] } });
 
 // The Card as it should look now: Facts, Assessments, the latest Draft, Twins folded in.
 export function cardText(app, lists, j) {
