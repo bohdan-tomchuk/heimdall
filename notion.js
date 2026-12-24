@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { latestDraft } from './applications.js';
 import { STATUS_DDL } from './status.js';
+import { CHAT_DDL } from './chat.js';
 
 export const NOTION_DDL = `CREATE TABLE IF NOT EXISTS notion_pages (
   source TEXT NOT NULL, id INTEGER NOT NULL, page_id TEXT NOT NULL,
@@ -36,6 +37,40 @@ export function cardRows(app) {
       Draft: text(r.final_text ?? latestDraft(app, r)),
     },
   }));
+}
+
+export const NO_DECISION = 'без рішення';
+
+// A Card that left the chat undecided (chat.js, 47 h) must not stay Нова forever: it becomes a skip with the reason «без рішення»,
+// or an Application when a Message is already tied to it (the Owner applied but never pressed ✅).
+// A Status the Owner changed by hand in Notion wins: the Card is marked manual, as in status.js.
+export async function settleUndecided(app, notion) {
+  app.exec(NOTION_DDL + ';' + STATUS_DDL + ';' + CHAT_DDL);
+  const stats = { skipped: 0, applied: 0, manual: 0, failed: 0 };
+  const none = (t) => `NOT EXISTS (SELECT 1 FROM ${t} x WHERE x.source = p.source AND x.id = p.id)`;
+  const rows = app.prepare(`SELECT p.source, p.id, p.page_id FROM notion_pages p JOIN cards c ON c.source = p.source AND c.id = p.id
+    WHERE p.status = 'Нова' AND ${['applications', 'dismissals', 'auto_status', 'manual_status'].map(none).join(' AND ')}
+      AND NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.message_id = c.message_id)`).all();
+  for (const { source, id, page_id } of rows) {
+    try {
+      const now = (await notion('GET', `pages/${page_id}`)).properties?.Status?.select?.name;
+      const mail = app.prepare("SELECT min(sent_at) at FROM messages WHERE card_source = ? AND card_id = ? AND direction = 'in' AND event <> 'other'").get(source, id).at;
+      if (now !== 'Нова') {
+        app.prepare('INSERT OR IGNORE INTO manual_status VALUES (?, ?)').run(source, id);
+        stats.manual++;
+      } else if (mail) {
+        app.prepare("INSERT OR IGNORE INTO applications VALUES (?, ?, 'подано', NULL, ?)").run(source, id, mail);
+        stats.applied++;
+      } else {
+        app.prepare('INSERT OR IGNORE INTO dismissals VALUES (?, ?, ?, ?)').run(source, id, NO_DECISION, new Date().toISOString());
+        stats.skipped++;
+      }
+    } catch (e) {
+      stats.failed++; stats.error = e.message;
+      break; // Notion is down: the next pass goes on from here
+    }
+  }
+  return stats;
 }
 
 // notion(method, path, body) -> Promise<json>; throws on a non-ok reply. A failed row is retried next pass.

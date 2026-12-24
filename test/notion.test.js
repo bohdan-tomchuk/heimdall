@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { initDb } from '../live.js';
-import { pushCards } from '../notion.js';
+import { pushCards, settleUndecided } from '../notion.js';
+import { JOURNAL_DDL } from '../journal.js';
+import { trackMessage } from '../chat.js';
 import { apply } from '../applications.js';
 
 function setup() {
@@ -44,4 +46,32 @@ test('a failed request leaves the row for the next pass', async () => {
   const s = await pushCards(t.app, async () => { throw new Error('notion 429'); }, 'ds-1');
   A.deepEqual(s, { created: 0, updated: 0, failed: 1, error: 'notion 429' });
   A.deepEqual(await t.push(), { created: 1, updated: 0, failed: 0 });
+});
+
+test('settleUndecided: a Card gone from the chat becomes a skip, or an Application when mail came; chat and hand-set Status stay', async () => {
+  const app = new DatabaseSync(':memory:');
+  initDb(app, new DatabaseSync(':memory:'));
+  app.exec(JOURNAL_DDL);
+  const inNotion = { p1: 'Нова', p2: 'Нова', p3: 'Нова', p4: 'Подано' }, calls = [];
+  const notion = async (method, path, body) => {
+    const page = path.split('/')[1];
+    calls.push(`${method} ${page}`);
+    if (body?.properties.Status) inNotion[page] = body.properties.Status.select.name;
+    return { id: page, properties: { Status: { select: { name: inNotion[page] } } } };
+  };
+  for (const id of [1, 2, 3, 4]) {
+    app.prepare("INSERT INTO jobs (source, id, title, company) VALUES ('djinni', ?, 'T', 'Acme')").run(id);
+    app.prepare("INSERT INTO cards VALUES ('djinni', ?, ?)").run(id, 100 + id);
+    await pushCards(app, async () => ({ id: `p${id}` }), 'ds');
+  }
+  app.exec("INSERT INTO messages (channel, ext_id, direction, event, confidence, card_source, card_id, sent_at) VALUES ('gmail', 'm', 'in', 'auto_reply', 'high', 'djinni', 2, '2026-12-11T12:00:00Z')");
+  trackMessage(app, 103, 'djinni:3'); // still in the chat
+  A.deepEqual(await settleUndecided(app, notion), { skipped: 1, applied: 1, manual: 1, failed: 0 });
+  await pushCards(app, notion, 'ds');
+  A.deepEqual(inNotion, { p1: 'Відхилено', p2: 'Подано', p3: 'Нова', p4: 'Подано' });
+  A.equal(app.prepare('SELECT reason FROM dismissals').get().reason, 'без рішення');
+  A.equal(app.prepare('SELECT created_at FROM applications').get().created_at, '2026-12-11T12:00:00Z'); // the 14-day clock runs from the mail
+  calls.length = 0;
+  await settleUndecided(app, notion);
+  A.deepEqual(calls, []); // settled Cards are never read again
 });

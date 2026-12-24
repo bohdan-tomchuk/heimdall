@@ -287,7 +287,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Dashboard: optional, skipped without a Notion token or during a silent recovery pass.
   const { NOTION_TOKEN, NOTION_DATA_SOURCE_ID } = process.env;
   if (!forceSilent && NOTION_TOKEN && NOTION_DATA_SOURCE_ID) {
-    const { pushCards, notionClient } = await import('./notion.js');
-    log('notion push:', await pushCards(app, notionClient(NOTION_TOKEN), NOTION_DATA_SOURCE_ID));
+    const { pushCards, settleUndecided, notionClient } = await import('./notion.js');
+    const notion = notionClient(NOTION_TOKEN);
+    log('undecided:', await settleUndecided(app, notion));
+    log('notion push:', await pushCards(app, notion, NOTION_DATA_SOURCE_ID));
   }
 }
