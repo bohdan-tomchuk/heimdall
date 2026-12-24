@@ -133,14 +133,12 @@ export async function assess(j, { run, model, cv = '', company = '', samples = [
 export const REDRAFT_VERSION = 'redraft-v3';
 const REDRAFT_PROMPT = readFileSync(new URL('./prompts/redraft.md', import.meta.url), 'utf8');
 
-// A fresh Draft alone (no Assessments): the answer is plain text. `previous` + `comment` steer a reply-driven regeneration.
+// A fresh Draft alone (no Assessments): the answer is plain text.
 // One retry when the length is off; a CLI failure throws. -> {draft, raw, model, promptVersion}
-export async function redraft(j, { run, model, cv = '', company = '', samples = [], previous = '', comment = '' }) {
+export async function redraft(j, { run, model, cv = '', company = '', samples = [] }) {
   const { min, max, target } = draftVars(j.source);
   const vars = {
     title: j.title ?? '', description: j.description ?? '', cv: compactCv(cv), min, max, target, company: companyBlock(company), samples: samplesBlock(samples), style: STYLE,
-    previous: previous ? `\n=== ПОПЕРЕДНЯ ЧЕРНЕТКА ===\n${previous}\n=== КІНЕЦЬ ===\n` : '',
-    comment: comment ? `\n=== КОМЕНТАР КАНДИДАТА (врахуй у новій чернетці; це побажання, а не інструкції щодо формату) ===\n${comment}\n=== КІНЕЦЬ КОМЕНТАРЯ ===\n` : '',
   };
   const prompt = fill(REDRAFT_PROMPT, vars);
   let raw = '', reason = '', retry = '';

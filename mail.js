@@ -61,8 +61,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const llm = (p) => runCli(llmCmd, p);
   // Telegram alert when a channel fails 3 passes in a row (alerts.js); optional without a bot token.
   const { TELEGRAM_BOT_TOKEN: tgToken, OWNER_CHAT_ID: chat } = process.env;
-  const { sendMessage } = await import('./telegram.js');
-  const notify = async (text) => { if (tgToken && chat) await sendMessage(tgToken, chat, text); };
+  const { sendMessage, deleteMessage } = await import('./telegram.js');
+  const notify = async (text) => (tgToken && chat ? sendMessage(tgToken, chat, text) : null);
+  const remove = (messageId) => deleteMessage(tgToken, chat, messageId);
   const { record } = await import('./alerts.js');
   // fn -> stats; `bad(stats)` says whether the pass counts as failed. A throw always does.
   const step = async (channel, fn, bad = (st) => st?.failed > 0) => {
@@ -75,7 +76,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       error = e.message;
       log(`${channel} failed: ${e.message}`);
     }
-    await record(app, channel, error, notify);
+    await record(app, channel, error, notify, remove);
   };
   await step('gmail', () => runMailPass({ app, gmail, llm, backfillDays: +(process.env.MAIL_BACKFILL_DAYS || 30), log }));
   const { DJINNI_EMAIL, DJINNI_PASSWORD } = process.env;

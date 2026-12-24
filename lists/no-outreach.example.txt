@@ -1,0 +1,3 @@
+# Companies the outreach pass (outreach.js) never picks: one name per line, matched by normalized substring.
+# Rejections the system cannot tie to a Vacancy (Notion-only status, unmatched emails) go here.
+Acme Corp

@@ -16,6 +16,7 @@ import { assess } from './llm.js';
 import { companyInfo, COMPANY_DDL } from './company.js';
 import { APPLICATION_DDL, REDRAFT_DDL, styleSamples, cardState } from './applications.js';
 import { RECRUITER_DDL } from './recruiter.js';
+import { trackMessage, vacancyThread } from './chat.js';
 import { runBoards, loadBoards } from './boards.js';
 import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from './store.js';
 
@@ -169,6 +170,7 @@ export async function runPass({ source, app, raw, feed, catchup, fetchPage, pars
           if (llm) await runLlm(j);
           const msg = await send(cardText(app, lists, j), markup(j));
           app.prepare('INSERT OR REPLACE INTO cards VALUES (?, ?, ?)').run(source, id, msg?.message_id ?? 0);
+          trackMessage(app, msg?.message_id, vacancyThread(j));
           stats.sent++;
         }
         move('sent');

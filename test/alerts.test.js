@@ -35,3 +35,15 @@ test('a failing Telegram never breaks the pass', async () => {
   const t = setup();
   await A.doesNotReject(async () => { for (let i = 0; i < 3; i++) await record(t.app, 'gmail', 'x', async () => { throw new Error('tg down'); }); });
 });
+
+test('recovery deletes the alert and says nothing; an alert too old to delete gets the recovery message', async () => {
+  for (const gone of [true, false]) {
+    const app = new DatabaseSync(':memory:'), sent = [], removed = [];
+    const notify = async (x) => { sent.push(x); return { message_id: 10 + sent.length }; };
+    const remove = async (id) => { removed.push(id); return gone; };
+    for (let i = 0; i < 3; i++) await record(app, 'gmail', 'x', notify, remove);
+    await record(app, 'gmail', null, notify, remove);
+    A.deepEqual(removed, [11]);
+    A.equal(sent.length, gone ? 1 : 2);
+  }
+});

@@ -111,15 +111,15 @@ export function renderCard(j, f, twins = [], assessments = null) {
 
 export const renderDraft = (draft) => `<b>Чернетка відгуку</b>\n<pre>${esc(draft)}</pre>`;
 
-// Buttons under a Card (🔁 regenerate, ✅ applied, 🙈 not interested, 🔍 find recruiter); callback_data carries the Vacancy key.
-// ✅ / 🙈 keep a mark once pressed; ⏳ replaces 🔁 while a Draft is being generated or 🔍 while searching for recruiters.
+// Buttons under a Card (🔁 regenerate, ✅ applied, ⏭ skip, 🔍 find recruiter); callback_data carries the Vacancy key.
+// ✅ / ⏭ keep a mark once pressed, for as long as the Card stays in the chat; ⏳ replaces 🔁 while a Draft is being generated or 🔍 while searching for recruiters.
 // Telegram caps callback_data at 64 bytes; a longer key is sent as `kind:#` and the bot finds the Card by the pressed message.
 const cb = (kind, source, id) => { const d = `${kind}:${source}:${id}`; return Buffer.byteLength(d) > 64 ? `${kind}:#` : d; };
 export const cardMarkup = (source, id, { applied, dismissed, busy, findingRecruiter } = {}) => ({ reply_markup: { inline_keyboard: [
   [
     { text: busy ? '⏳' : '🔁', callback_data: cb('rd', source, id) },
     { text: applied ? '✅ Подано ✔' : '✅ Подав', callback_data: cb('ap', source, id) },
-    { text: dismissed ? '🙈 Відхилено ✔' : '🙈 Не цікаво', callback_data: cb('ni', source, id) },
+    { text: dismissed ? '⏭ Пропущено ✔' : '⏭ Пропустити', callback_data: cb('ni', source, id) },
   ],
   [
     { text: findingRecruiter ? '⏳ Шукаю рекрутера…' : '🔍 Рекрутер', callback_data: cb('rc', source, id) },

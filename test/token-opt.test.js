@@ -197,6 +197,6 @@ test('llm-run passes --disable-slash-commands and .env.example documents LLM_CMD
   A.match(llmRun, /--disable-slash-commands/);
 
   const envExample = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
-  A.ok(envExample.includes(`LLM_CMD_RECRUITER="env LLM_MODELS='Gemini 4 Neon (Medium)|Gemini 4 Carbon (Medium)' /usr/local/bin/llm-run"`));
+  A.ok(envExample.includes(`LLM_CMD_RECRUITER="env LLM_MODELS='gemini-4-neon-medium|gemini-4-carbon-medium' /usr/local/bin/llm-run"`));
   A.match(envExample, /^LLM_CMD_RECRUITER=/m);
 });

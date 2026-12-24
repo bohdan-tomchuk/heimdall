@@ -1,10 +1,10 @@
 #!/bin/sh
 # Server LLM_CMD (installed as /usr/local/bin/llm-run on CT100): prompt on stdin, agy JSON answer on stdout.
 # Runs agy as the unprivileged llm user (its tools are denied in ~llm/.gemini/antigravity-cli/settings.json).
-# Models are tried in order; the next one only when the quota of this one is spent (quota pools differ: Claude+GPT-OSS vs Gemini).
+# Models (agy ids from `agy models`: display names change between agy releases) are tried in order; the next one only when the quota of this one is spent (quota pools differ: Claude+GPT-OSS vs Gemini).
 # Any other failure is returned as it is. Override the list with LLM_MODELS="Model A|Model B".
 cd /home/llm || exit 1
-MODELS=${LLM_MODELS:-"Claude Sonnet 5.5 (Medium)|Gemini 4 Neon (High)|Gemini 4 Carbon (Medium)"}
+MODELS=${LLM_MODELS:-"claude-sonnet-5-5-medium|gemini-4-neon-high|gemini-4-carbon-medium"}
 P=$(cat)
 err=$(mktemp) || exit 1
 trap 'rm -f "$err"' EXIT

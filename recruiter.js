@@ -260,11 +260,13 @@ export function validateRecruiterAnswer(rawText, allowedUrls) {
     if (recruiters.length >= 3) break;
   }
   const outreach = typeof obj.outreach === 'string' ? obj.outreach.trim() : '';
-  return { ok: true, value: { recruiters, outreach } };
+  const message = typeof obj.message === 'string' ? obj.message.trim() : ''; // only the cold-outreach prompt asks for it
+  return { ok: true, value: { recruiters, outreach, ...(message ? { message } : {}) } };
 }
 
 // Main entry point: combines direct recruiter + web search + LLM ranking & outreach draft.
-export async function findRecruiters(job, { llm, model, cv = '', search = searchLinkedInProfiles, env = process.env, fetchFn = fetch, log = () => {} }) {
+// `prompt` / `promptVersion` swap the ranking+outreach prompt (cold outreach without an open vacancy uses prompts/outreach.md).
+export async function findRecruiters(job, { llm, model, cv = '', search = searchLinkedInProfiles, env = process.env, fetchFn = fetch, log = () => {}, prompt: template = PROMPT, promptVersion = RECRUITER_PROMPT_VERSION }) {
   const direct = directRecruiter(job);
   const queries = buildQueries(job, direct);
   const { candidates: searched, provider } = queries.length
@@ -294,7 +296,7 @@ export async function findRecruiters(job, { llm, model, cv = '', search = search
     const candidatesBlock = candidates.length
       ? candidates.map((c, i) => `${i + 1}. ${c.title}\n   URL: ${c.url}\n   Snippet: ${c.snippet || '—'}`).join('\n')
       : '(профілі не знайдено)';
-    const prompt = fill(PROMPT, {
+    const prompt = fill(template, {
       style: STYLE,
       title: job.title ?? '',
       company: job.company ?? 'Невідомо',
@@ -322,11 +324,12 @@ export async function findRecruiters(job, { llm, model, cv = '', search = search
   return {
     recruiters: ranked.recruiters,
     outreach: ranked.outreach,
+    ...(ranked.message ? { message: ranked.message } : {}),
     direct,
     fallbackLinks,
     provider,
     model: model ?? null,
-    promptVersion: RECRUITER_PROMPT_VERSION,
+    promptVersion,
   };
 }
 
