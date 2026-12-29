@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SECRET_ENV } from '../config.js';
 
 export const PROMPT_VERSION = 'assess-v6';
-export const DEFAULT_CMD = 'gemini -p "" --output-format json';
 const PROMPT = readFileSync(new URL('../../prompts/assess.md', import.meta.url), 'utf8');
 // Draft style rules (adapted Humanizer), shared by the Assessment and the Redraft prompts.
 const STYLE = readFileSync(new URL('../../prompts/style.md', import.meta.url), 'utf8');
@@ -23,7 +23,6 @@ const CARD_FIELDS = ['real_model', 'work_type', 'scope_vs_grade', 'exp_inflation
 
 // Vacancy text is untrusted input to an agentic CLI: run it in an empty throwaway directory (not next to the databases) without our secrets.
 // Disabling the CLI's tools and a separate system user are the server's job (ticket 10).
-const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OWNER_CHAT_ID', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'NOTION_TOKEN', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'DJINNI_EMAIL', 'DJINNI_PASSWORD', 'SERPER_API_KEY', 'BRAVE_API_KEY'];
 const cliEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.includes(k)));
 
 export async function runCli(cmd, prompt, timeoutMs = 120_000) {
