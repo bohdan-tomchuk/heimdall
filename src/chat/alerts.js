@@ -3,11 +3,8 @@
 // A single failed pass (a network blip) stays silent; a dead channel never repeats itself.
 import { trackMessage, clearThread } from './chat.js';
 
-export const ALERT_DDL = 'CREATE TABLE IF NOT EXISTS alerts (channel TEXT PRIMARY KEY, failures INTEGER NOT NULL, notified INTEGER NOT NULL, error TEXT) WITHOUT ROWID';
-
 // error: message string of a failed pass, or null for a good one. notify(text) -> Promise<{message_id}>, remove(messageId) as in chat.js; their failure never breaks the pass.
 export async function record(app, channel, error, notify, remove = async () => false, threshold = 3) {
-  app.exec(ALERT_DDL);
   const row = app.prepare('SELECT failures, notified FROM alerts WHERE channel = ?').get(channel) ?? { failures: 0, notified: 0 };
   const say = async (text, thread) => { try { trackMessage(app, (await notify(text))?.message_id, thread); } catch { /* Telegram is down */ } };
   if (!error) {

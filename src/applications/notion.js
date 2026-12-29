@@ -3,14 +3,6 @@
 // so the Owner's later stages set by hand in Notion (Співбесіди, Офер, Відмова) survive every other push.
 import { createHash } from 'node:crypto';
 import { latestDraft } from './applications.js';
-import { STATUS_DDL } from './status.js';
-import { CHAT_DDL } from '../chat/chat.js';
-
-export const NOTION_DDL = `CREATE TABLE IF NOT EXISTS notion_pages (
-  source TEXT NOT NULL, id INTEGER NOT NULL, page_id TEXT NOT NULL,
-  status TEXT NOT NULL,  -- the Status this push last set
-  hash TEXT NOT NULL,    -- of the other pushed fields; unchanged -> no request
-  PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
 const text = (s) => ({ rich_text: s ? (s.match(/[\s\S]{1,2000}/g) ?? []).slice(0, 100).map((c) => ({ text: { content: c } })) : [] });
 const select = (s) => ({ select: s ? { name: s } : null });
@@ -45,7 +37,6 @@ export const NO_DECISION = 'без рішення';
 // or an Application when a Message is already tied to it (the Owner applied but never pressed ✅).
 // A Status the Owner changed by hand in Notion wins: the Card is marked manual, as in status.js.
 export async function settleUndecided(app, notion) {
-  app.exec(NOTION_DDL + ';' + STATUS_DDL + ';' + CHAT_DDL);
   const stats = { skipped: 0, applied: 0, manual: 0, failed: 0 };
   const none = (t) => `NOT EXISTS (SELECT 1 FROM ${t} x WHERE x.source = p.source AND x.id = p.id)`;
   const rows = app.prepare(`SELECT p.source, p.id, p.page_id FROM notion_pages p JOIN cards c ON c.source = p.source AND c.id = p.id
@@ -75,7 +66,6 @@ export async function settleUndecided(app, notion) {
 
 // notion(method, path, body) -> Promise<json>; throws on a non-ok reply. A failed row is retried next pass.
 export async function pushCards(app, notion, dataSourceId) {
-  app.exec(NOTION_DDL + ';' + STATUS_DDL);
   const stats = { created: 0, updated: 0, failed: 0 };
   for (const { key, status, props } of cardRows(app)) {
     const hash = createHash('sha1').update(JSON.stringify(props)).digest('hex');
@@ -116,7 +106,6 @@ export function notionClient(token) {
 // Journal -> Notion «Листування»: one page per Message, created once (Messages never change). A Message with a Card waits for the Card's page, so push Cards first.
 const MESSAGE_LABELS = { in: 'Вхідне', out: 'Вихідне' };
 export async function pushMessages(app, notion, dataSourceId) {
-  app.exec(NOTION_DDL);
   const stats = { created: 0, failed: 0 };
   const rows = app.prepare(`SELECT m.*, n.page_id card_page FROM messages m
     LEFT JOIN notion_pages n ON n.source = m.card_source AND n.id = m.card_id

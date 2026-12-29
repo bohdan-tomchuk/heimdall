@@ -1,10 +1,8 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../src/sources/live.js';
-import { JOURNAL_DDL } from '../src/correspondence/journal.js';
 import { toMessage, shouldSkipMail as shouldSkipFromGmail } from '../src/correspondence/gmail.js';
 import { runMailPass, shouldSkipMail } from '../src/correspondence/mail.js';
+import { openApp } from '../src/storage/store.js';
 
 function gmailMsg(id, { labelIds = ['INBOX'], headers = {}, body = 'Hello', snippet, internalDate = '1792400000000' } = {}) {
   return {
@@ -22,9 +20,7 @@ function gmailMsg(id, { labelIds = ['INBOX'], headers = {}, body = 'Hello', snip
 }
 
 function setupDb() {
-  const app = new DatabaseSync(':memory:');
-  initDb(app, new DatabaseSync(':memory:'));
-  app.exec(JOURNAL_DDL);
+  const app = openApp(':memory:');
   return app;
 }
 

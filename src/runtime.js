@@ -1,5 +1,4 @@
 // Config -> ready-to-use things, shared by the entry points in bin/.
-import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { runCli } from './card/llm.js';
 import { sendMessage, editMessageText, editMessageReplyMarkup, deleteMessage, answerCallbackQuery, getUpdates } from './chat/telegram.js';
@@ -11,12 +10,6 @@ export const log = (...a) => console.log(new Date().toISOString().slice(0, 19), 
 export function fail(message) {
   console.error(message);
   process.exit(1);
-}
-
-export function openDb(path, { readOnly = false } = {}) {
-  const db = new DatabaseSync(path, { readOnly });
-  if (!readOnly) db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000');
-  return db;
 }
 
 export function readCv({ cvFile }) {

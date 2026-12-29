@@ -9,7 +9,8 @@ import { loadProfile } from '../src/card/profile.js';
 import { runBoards, loadBoards } from '../src/sources/boards.js';
 import { runPass } from '../src/sources/live.js';
 import { readConfig } from '../src/config.js';
-import { log, fail, openDb, readCv, llmFor, telegramClient, notionFor, fetchText } from '../src/runtime.js';
+import { openApp, openRaw } from '../src/storage/store.js';
+import { log, fail, readCv, llmFor, telegramClient, notionFor, fetchText } from '../src/runtime.js';
 
 const config = readConfig();
 const forceSilent = config.silent || process.argv.includes('--silent');
@@ -17,8 +18,8 @@ const cv = forceSilent ? '' : readCv(config);
 const telegram = telegramClient(config);
 if (!forceSilent && !telegram) fail('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID');
 if (forceSilent) log('SILENT mode: catch-up into DB without LLM calls or Telegram Cards');
-const app = openDb(config.appDb);
-const raw = openDb(config.rawDb);
+const app = openApp(config.appDb);
+const raw = openRaw(config.rawDb);
 const lists = { agencies: loadList(config.agencyList) };
 const llm = llmFor(config, 'default');
 const common = {

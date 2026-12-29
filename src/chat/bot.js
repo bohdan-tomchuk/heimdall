@@ -6,14 +6,10 @@
 import { redraft } from '../card/llm.js';
 import { companyInfo } from '../vacancy/company.js';
 import { renderDraft, cardMarkup, cardText } from '../card/card.js';
-import { REDRAFT_DDL, apply, dismiss, cardState, latestDraft, styleSamples, saveReason } from '../applications/applications.js';
+import { apply, dismiss, cardState, latestDraft, styleSamples, saveReason } from '../applications/applications.js';
 import { trackMessage, clearThread, vacancyThread } from './chat.js';
-import { OUTREACH_DDL, outreachAction } from '../outreach/outreach.js';
-import { RECRUITER_DDL, findRecruiters, getCachedRecruiters, saveRecruiters, renderRecruiters, recruiterMarkup } from '../outreach/recruiter.js';
-
-export const STATE_DDL = 'CREATE TABLE IF NOT EXISTS bot_state (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID';
-
-export { REDRAFT_DDL };
+import { outreachAction } from '../outreach/outreach.js';
+import { findRecruiters, getCachedRecruiters, saveRecruiters, renderRecruiters, recruiterMarkup } from '../outreach/recruiter.js';
 
 // deps: app, owner (chat id), send(text, extra) -> {message_id}, edit(messageId, text, extra), setMarkup(messageId, extra), answer(callbackId), remove(messageId) -> bool (chat.js),
 //       lists (for the Card text), llm(prompt), model, recruiterLlm(prompt) (optional, defaults to llm), recruiterModel (optional, defaults to model), cv, fetchText (optional), searchRecruiters (optional), log.
@@ -44,7 +40,6 @@ export async function handleUpdate(update, { app, owner, send: post, edit, setMa
     const o = /^o([nixmwd]):#$/.exec(cb.data ?? ''); // outreach.js batch: invite with note / bare invite / skipped / messaged / still waiting / dropped
     if (o) {
       await answer(cb.id).catch(() => {});
-      app.exec(OUTREACH_DDL);
       // A failed Notion push is retried by the next press or the daily outreach run.
       return outreachAction(app, o[1], cb.message?.message_id, { setMarkup, remove, log, sync: () => syncOutreach().catch((e) => log(`outreach notion: ${e.message}`)) });
     }
@@ -72,7 +67,6 @@ export async function handleUpdate(update, { app, owner, send: post, edit, setMa
     if (kind === 'rc' || kind === 'rr') {
       const j = app.prepare('SELECT * FROM jobs WHERE source = ? AND id = ?').get(key.source, key.id);
       if (!j) return false;
-      app.exec(RECRUITER_DDL);
       const card = cardMessage(key);
       const refresh = kind === 'rr';
       if (!refresh) {

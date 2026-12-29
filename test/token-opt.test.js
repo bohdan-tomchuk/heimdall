@@ -1,14 +1,10 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { compactCv, assess, redraft } from '../src/card/llm.js';
-import { findRecruiters, RECRUITER_DDL } from '../src/outreach/recruiter.js';
-import { handleUpdate, REDRAFT_DDL } from '../src/chat/bot.js';
-import { JOBS_DDL } from '../src/storage/store.js';
-import { CARD_DDL, ASSESS_DDL } from '../src/sources/live.js';
-import { COMPANY_DDL } from '../src/vacancy/company.js';
-import { APPLICATION_DDL } from '../src/applications/applications.js';
+import { findRecruiters } from '../src/outreach/recruiter.js';
+import { handleUpdate } from '../src/chat/bot.js';
+import { openApp } from '../src/storage/store.js';
 
 const PRETTY_CV = JSON.stringify({
   name: 'Bohdan Tomchuk',
@@ -116,8 +112,7 @@ test('prompts/style.md is compressed under 5000 bytes while preserving all rules
 });
 
 test('bot.js uses recruiterLlm/recruiterModel for findRecruiters separately from llm/model for redraft', async () => {
-  const app = new DatabaseSync(':memory:');
-  app.exec([JOBS_DDL, CARD_DDL, ASSESS_DDL, COMPANY_DDL, REDRAFT_DDL, APPLICATION_DDL, RECRUITER_DDL].join(';'));
+  const app = openApp(':memory:');
   app.prepare("INSERT INTO jobs (source, id, url, title, company, location, description) VALUES ('djinni', 11, 'u', 'Node Dev', 'Acme', 'Kyiv', 'Node.js')").run();
   app.prepare("INSERT INTO cards VALUES ('djinni', 11, 500)").run();
   app.prepare("INSERT INTO assessments VALUES ('djinni', 11, 'main-model', 'assess-v6', 'raw', ?, 't')").run(

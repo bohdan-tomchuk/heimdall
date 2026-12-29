@@ -1,18 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { JOBS_DDL } from '../src/storage/store.js';
-import { APPLICATION_DDL } from '../src/applications/applications.js';
-import { RECRUITER_DDL } from '../src/outreach/recruiter.js';
-import { OUTREACH_DDL, candidates, runOutreach, outreachAction, pushOutreach, remindInvited } from '../src/outreach/outreach.js';
+import { candidates, runOutreach, outreachAction, pushOutreach, remindInvited } from '../src/outreach/outreach.js';
 import { handleUpdate } from '../src/chat/bot.js';
+import { openApp } from '../src/storage/store.js';
 
 const NOW = new Date('2026-12-18T09:00:00Z');
 
 function db() {
-  const app = new DatabaseSync(':memory:');
-  app.exec(JOBS_DDL + ';' + APPLICATION_DDL + ';' + RECRUITER_DDL + ';' + OUTREACH_DDL);
-  app.exec(`CREATE TABLE auto_status (source, id, status); CREATE TABLE messages (card_source, card_id, event)`);
+  const app = openApp(':memory:');
   const job = app.prepare('INSERT INTO jobs (source, id, company, title, date, is_active, closed_at, in_export) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   job.run('djinni', 1, 'Old Co', 'Node dev', '2026-09-01', 1, null, 1);       // Djinni, stale is_active: closed by age -> candidate
   job.run('djinni', 2, 'Open Co', 'Node dev', '2026-12-10', 1, null, 1);      // published within 30 days -> open

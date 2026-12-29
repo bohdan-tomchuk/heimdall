@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { parseBoards, runBoards } from '../src/sources/boards.js';
 import { accessibleFromUkraine } from '../src/vacancy/classifier.js';
 import * as ashby from '../src/sources/drivers/ashby.js';
@@ -25,6 +24,7 @@ import * as wellfound from '../src/sources/drivers/wellfound.js';
 import * as linkedin from '../src/sources/drivers/linkedin.js';
 import * as himalayas from '../src/sources/drivers/himalayas.js';
 import { budgeted } from '../src/card/llm.js';
+import { openApp, openRaw } from '../src/storage/store.js';
 
 test('board list: comments, several boards per line', () => {
   const rows = parseBoards('# my boards\n\nN-iX | greenhouse:nix\nAcme Corp | greenhouse:acme greenhouse:acme-ua # two\n');
@@ -62,7 +62,7 @@ const post = (id, title = `Fullstack Node React Senior ${id}`) => ({
 });
 
 function setup(boardsBySlug) {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   const d = { boards: boardsBySlug, fail: new Set(), logs: [] };
   const run = (rows) => runBoards({
@@ -255,7 +255,7 @@ test('lever list: falls back to the EU host on 404', async () => {
 
 test('boards list accepts lever; a lever pass stores board Vacancies and the Card names the Source', async () => {
   A.deepEqual(parseBoards('Ajax Systems | lever:ajax'), [{ company: 'Ajax Systems', boards: [{ platform: 'lever', slug: 'ajax' }] }]);
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   let postings = [leverPosting()];
   const run = () => runBoards({
@@ -297,7 +297,7 @@ test('recruitee list reads the company subdomain; a recruitee pass stores board 
   A.deepEqual(asked, ['https://brainstack.recruitee.com/api/offers/']);
   A.equal(items[0].id, String(recruiteeOffer().id));
   A.deepEqual(parseBoards('Brainstack | recruitee:brainstack'), [{ company: 'Brainstack', boards: [{ platform: 'recruitee', slug: 'brainstack' }] }]);
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   await runBoards({
     rows: [{ company: 'Brainstack', boards: [{ platform: 'recruitee', slug: 'brainstack' }] }], app, raw,
@@ -348,7 +348,7 @@ test('smartrecruiters list pages through totalFound', async () => {
 test('smartrecruiters pass: details only for new Vacancies, none on a repeat pass', async () => {
   const entries = srList().content;
   const detail = srDetail();
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const asked = [];
   let listed = entries.slice(0, 1);
   const drivers = { smartrecruiters: {
@@ -372,7 +372,7 @@ test('smartrecruiters pass: details only for new Vacancies, none on a repeat pas
 test('smartrecruiters pass: a changed list entry re-requests its detail and makes a Revision', async () => {
   const [entry] = srList().content;
   const detail = srDetail();
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const asked = [];
   let title = entry.name;
   const drivers = { smartrecruiters: {
@@ -435,7 +435,7 @@ test('workday parse: real list entry plus detail fixtures', () => {
 test('workday pass: details only for new Vacancies, saved with description', async () => {
   const entries = wdList().jobPostings.slice(0, 3);
   const info = wdDetail().jobPostingInfo;
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const asked = [];
   const drivers = { workday: {
     ...workday,
@@ -475,7 +475,7 @@ test('teamtailor list pages by offset until nothing new; a teamtailor pass store
   A.deepEqual(asked, ['https://careers-ua.itera.com/jobs.rss', 'https://careers-ua.itera.com/jobs.rss?offset=2']);
   A.equal(items.length, 2);
   A.deepEqual(parseBoards('Itera | teamtailor:careers-ua.itera.com'), [{ company: 'Itera', boards: [{ platform: 'teamtailor', slug: 'careers-ua.itera.com' }] }]);
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   await runBoards({
     rows: [{ company: 'Itera', boards: [{ platform: 'teamtailor', slug: 'careers-ua.itera.com' }] }], app, raw,
     drivers: { teamtailor: { ...teamtailor, list: async () => items } },
@@ -581,7 +581,7 @@ test('boards list accepts site slugs; a site pass stores board Vacancies under s
   A.deepEqual(parseBoards('Stepico Games | site:stepico.com/careers'), [{ company: 'Stepico Games', boards: [{ platform: 'site', slug: 'stepico.com/careers' }] }]);
   const { detail: _, ...posting } = siteFixture('wordpress');
   const items = [{ id: 'stepico.com/careers:18376', url: posting.url, posting }];
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   await runBoards({
     rows: [{ company: 'Stepico Games', boards: [{ platform: 'site', slug: 'stepico.com/careers' }] }], app, raw,
     drivers: { site: { ...site, list: async () => items, detail: async () => null } },
@@ -766,7 +766,7 @@ test('wwr parse: the country list overrides an "Anywhere" region', () => {
 });
 
 test('wwr pass: the first pass stores job-site Vacancies with the Publisher from the posting and sends no Cards', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   const items = await wwr.list('full-stack-programming', { get: async () => ({ status: 200, html: wwrFeed() }) });
   await runBoards({
@@ -809,7 +809,7 @@ test('remotive accessibleFromUkraine: USA no, Europe and Worldwide yes', async (
 });
 
 test('remotive pass: the first pass stores job-site Vacancies with no Cards', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   const items = await remotiveItems();
   await runBoards({
@@ -867,7 +867,7 @@ test('himalayas accessibleFromUkraine: worldwide and Ukraine yes, US-only no', a
 });
 
 test('himalayas pass: the first pass stores job-site Vacancies with no Cards', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   const items = await himItems();
   await runBoards({
@@ -928,7 +928,7 @@ test('nofluffjobs accessibleFromUkraine: Poland-only remote no, with Ukraine yes
 });
 
 test('nofluffjobs pass: the first pass stores job-site Vacancies with no Cards', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   const details = [];
   await runBoards({
@@ -985,7 +985,7 @@ test('jobgether accessibleFromUkraine: a Europe-wide offer is open', async () =>
 });
 
 test('jobgether pass: the first pass stores job-site Vacancies with no Cards', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [], details = [];
   await runBoards({
     rows: parseBoards('| jobgether:software-development'), app, raw,
@@ -1040,7 +1040,7 @@ test('wellfound isBanned: a Turnstile challenge page is a ban, the real page is 
 });
 
 test('wellfound pass: the first pass stores job-site Vacancies with no Cards', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [];
   await runBoards({
     rows: parseBoards('| wellfound:full-stack-engineer'), app, raw,
@@ -1314,7 +1314,7 @@ test('linkedin isJob / isBanned: a 200 challenge page is a ban, real pages are n
 });
 
 test('linkedin pass: the same id in two slugs is one Vacancy, the next pass adds no Revision', async () => {
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const run = () => runBoards({
     rows: parseBoards(`| linkedin:${UA_SLUG} linkedin:keywords=Other&geoId=102264497`), app, raw,
     drivers: { linkedin: { ...linkedin, list: async (slug) => (await linkedin.list(slug, { get: liGet('search-ukraine') })).slice(0, 3), detail: async () => linkedin.parseDetail(liFixture('posting-open')) } },

@@ -1,20 +1,15 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
-import { handleUpdate, poll, REDRAFT_DDL } from '../src/chat/bot.js';
-import { CARD_DDL, ASSESS_DDL } from '../src/sources/live.js';
-import { JOBS_DDL } from '../src/storage/store.js';
-import { COMPANY_DDL } from '../src/vacancy/company.js';
+import { handleUpdate, poll } from '../src/chat/bot.js';
 import { cardMarkup } from '../src/card/card.js';
-import { APPLICATION_DDL, styleSamples } from '../src/applications/applications.js';
+import { styleSamples } from '../src/applications/applications.js';
+import { openApp } from '../src/storage/store.js';
 
 const OWNER = 42;
 const DRAFT = 'Привіт! '.padEnd(600, 'x');
 function setup() {
-  const app = new DatabaseSync(':memory:');
-  app.exec([JOBS_DDL, CARD_DDL, ASSESS_DDL, COMPANY_DDL, REDRAFT_DDL, APPLICATION_DDL].join(';'));
+  const app = openApp(':memory:');
   app.prepare("INSERT INTO jobs (source, id, title, description, url) VALUES ('djinni', 7, 'Vue dev', 'Vue and more', 'u')").run();
-  app.prepare("INSERT INTO drafts VALUES ('djinni', 7, 500)").run();
   app.prepare("INSERT INTO cards VALUES ('djinni', 7, 400)").run();
   app.prepare("INSERT INTO assessments VALUES ('djinni', 7, 'm', 'assess-v5', 'raw', ?, 't')").run(JSON.stringify({ real_model: 'product', work_type: [], scope_vs_grade: 'match', exp_inflation: false, chaos_markers: false, missing: [], evidence: {}, draft: 'old draft' }));
   const t = { app, sent: [], edits: [], markups: [], prompts: [], answered: [], removed: [], tooOld: [], fail: false };

@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
-import { JOBS_DDL, JOBS_INSERT, jobValues } from '../src/storage/store.js';
+import { JOBS_INSERT, jobValues, openApp } from '../src/storage/store.js';
 import { facts, normCompany } from '../src/vacancy/facts.js';
 import { renderCard, visibleLength } from '../src/card/card.js';
 
 const NOW = Date.parse('2026-06-30T00:00:00Z');
-const db = () => { const d = new DatabaseSync(':memory:'); d.exec(JOBS_DDL); return d; };
+const db = () => openApp(':memory:');
 const add = (d, j) => d.prepare(JOBS_INSERT).run(...jobValues({ source: 'djinni', grade: 'senior', company: 'Acme', company_slug: 'acme', title: 'Node Developer', date: '2026-06-01', ...j }));
 const get = (d, id) => d.prepare('SELECT * FROM jobs WHERE id = ?').get(id);
 

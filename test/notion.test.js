@@ -1,15 +1,12 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../src/sources/live.js';
 import { pushCards, settleUndecided } from '../src/applications/notion.js';
-import { JOURNAL_DDL } from '../src/correspondence/journal.js';
 import { trackMessage } from '../src/chat/chat.js';
 import { apply } from '../src/applications/applications.js';
+import { openApp } from '../src/storage/store.js';
 
 function setup() {
-  const app = new DatabaseSync(':memory:');
-  initDb(app, new DatabaseSync(':memory:'));
+  const app = openApp(':memory:');
   const job = (id, title) => app.prepare("INSERT INTO jobs (source, id, title, company, url, date) VALUES ('djinni', ?, ?, 'Acme', ?, '2026-10-20')").run(id, title, `https://djinni.co/jobs/${id}/`);
   job(1, 'Fullstack'); job(2, 'Silent');
   app.exec("INSERT INTO cards VALUES ('djinni', 1, 101), ('djinni', 2, 0)");
@@ -49,9 +46,7 @@ test('a failed request leaves the row for the next pass', async () => {
 });
 
 test('settleUndecided: a Card gone from the chat becomes a skip, or an Application when mail came; chat and hand-set Status stay', async () => {
-  const app = new DatabaseSync(':memory:');
-  initDb(app, new DatabaseSync(':memory:'));
-  app.exec(JOURNAL_DDL);
+  const app = openApp(':memory:');
   const inNotion = { p1: 'Нова', p2: 'Нова', p3: 'Нова', p4: 'Подано' }, calls = [];
   const notion = async (method, path, body) => {
     const page = path.split('/')[1];

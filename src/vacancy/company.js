@@ -2,10 +2,6 @@
 // Cached in app.db per Publisher for 30 days; whatever is unreachable is simply left out and never blocks the Card.
 import * as cheerio from 'cheerio';
 
-export const COMPANY_DDL = `CREATE TABLE IF NOT EXISTS companies (
-  source TEXT NOT NULL, slug TEXT NOT NULL, info TEXT NOT NULL, fetched_at TEXT NOT NULL,
-  PRIMARY KEY (source, slug)) WITHOUT ROWID`;
-
 export const COMPANY_TTL_MS = 30 * 86_400_000;
 const PAGE_CHARS = 1200, SITE_CHARS = 1200;
 
@@ -43,7 +39,6 @@ export function findSite(html, source) {
 
 // -> info text ('' when nothing could be loaded). fetchText(url) -> html; a rejection means unreachable.
 export async function companyInfo(j, { app, fetchText, now = Date.now() }) {
-  app.exec(COMPANY_DDL);
   const url = companyPageUrl(j);
   if (!url) return '';
   const cached = app.prepare('SELECT info, fetched_at FROM companies WHERE source = ? AND slug = ?').get(j.source, j.company_slug);

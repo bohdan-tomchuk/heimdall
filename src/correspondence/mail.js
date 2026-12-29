@@ -1,5 +1,5 @@
 // Correspondence pass: Gmail -> Journal (app.db) -> Notion «Листування». Own timer, independent of the vacancy pass.
-import { ingest, JOURNAL_DDL } from './journal.js';
+import { ingest } from './journal.js';
 import { shouldSkipMail, toMessage } from './gmail.js';
 export { shouldSkipMail };
 
@@ -8,7 +8,6 @@ const setCursor = (app, sec) => app.prepare("INSERT OR REPLACE INTO mail_state V
 
 // gmail: {listSince(sec) -> ids, get(id) -> Gmail message}. Messages go oldest first; the cursor stops before a failed one so it is retried next pass.
 export async function runMailPass({ app, gmail, llm, backfillDays = 30, log = () => {} }) {
-  app.exec(JOURNAL_DDL);
   const stats = { logged: 0, dropped: 0, duplicate: 0, skipped: 0, failed: 0 };
   const since = cursorOf(app) || Math.floor(Date.now() / 1000) - backfillDays * 86400;
   const msgs = [];

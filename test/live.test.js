@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { runPass } from '../src/sources/live.js';
 import { renderCard, visibleLength } from '../src/card/card.js';
 import * as cheerio from 'cheerio';
 import * as djinni from '../src/sources/drivers/djinni.js';
 import * as dou from '../src/sources/drivers/dou.js';
+import { openApp, openRaw, ensureApp } from '../src/storage/store.js';
 
 const SEGMENT = { stack_tier: 'high', grade: 'senior', is_active: 1 };
 function setup(pages) { // pages: id -> job fields, '404' or 'parked'
-  const app = new DatabaseSync(':memory:'), raw = new DatabaseSync(':memory:');
+  const app = openApp(':memory:'), raw = openRaw(':memory:');
   const sent = [], edits = [], d = { feed: [], tgFail: false, fetches: 0 };
   const deps = () => ({
     source: d.source ?? 'djinni', app, raw,
@@ -127,7 +127,8 @@ test('dou feed parse', () => {
 
 test('jobs table created before apply columns is upgraded', async () => {
   const t = setup({ 1: SEGMENT });
-  t.app.exec('CREATE TABLE jobs (source TEXT, id INTEGER, PRIMARY KEY (source, id))');
+  t.app.exec('DROP TABLE jobs; CREATE TABLE jobs (source TEXT, id INTEGER, PRIMARY KEY (source, id))');
+  ensureApp(t.app);
   t.d.feed = [item(1)];
   await t.run();
   A.ok(t.app.prepare('PRAGMA table_info(jobs)').all().some((c) => c.name === 'apply_form'));

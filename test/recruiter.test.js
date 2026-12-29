@@ -1,26 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { runPass, initDb } from '../src/sources/live.js';
+import { runPass } from '../src/sources/live.js';
 import { runBoards } from '../src/sources/boards.js';
 import * as linkedin from '../src/sources/drivers/linkedin.js';
 import * as site from '../src/sources/drivers/site.js';
 import { renderCard, cardMarkup } from '../src/card/card.js';
 import { handleUpdate } from '../src/chat/bot.js';
-import { APPLICATION_DDL, REDRAFT_DDL } from '../src/applications/applications.js';
 import {
-  RECRUITER_DDL, normalizeLinkedInUrl, extractLinkedInUrls, directRecruiter,
+  normalizeLinkedInUrl, extractLinkedInUrls, directRecruiter,
   buildQueries, parseDdgHtml, parseBingHtml, validateRecruiterAnswer,
   findRecruiters, getCachedRecruiters, renderRecruiters,
 } from '../src/outreach/recruiter.js';
+import { openApp, openRaw } from '../src/storage/store.js';
 
-const memDb = () => new DatabaseSync(':memory:');
+const memDb = () => openApp(':memory:');
 
 // --- 1. Silent recovery mode ---
 
 test('runPass with forceSilent catches up into DB with 0 LLM calls and 0 Cards', async () => {
-  const app = memDb(), raw = memDb();
-  initDb(app, raw);
+  const app = memDb(), raw = openRaw(':memory:');
   // Seed an existing live row (so it is NOT first pass) and a stuck ready row + an unassessed card.
   app.prepare("INSERT INTO live VALUES ('djinni', 1, 'https://djinni.co/jobs/1', 'sent', 0, '2026-11-10T00:00:00Z', NULL)").run();
   app.prepare("INSERT INTO live VALUES ('djinni', 2, 'https://djinni.co/jobs/2', 'ready', 0, '2026-11-12T00:00:00Z', NULL)").run();
@@ -53,9 +51,7 @@ test('runPass with forceSilent catches up into DB with 0 LLM calls and 0 Cards',
 });
 
 test('runBoards with forceSilent stores new postings silently and site:html skips LLM when llm=null', async () => {
-  const app = memDb(), raw = memDb();
-  initDb(app, raw);
-  app.exec("CREATE TABLE board_state (source TEXT NOT NULL, board TEXT NOT NULL, first_pass TEXT, last_pass TEXT, on_list INTEGER NOT NULL DEFAULT 1, last_try TEXT, PRIMARY KEY (source, board)) WITHOUT ROWID");
+  const app = memDb(), raw = openRaw(':memory:');
   app.prepare("INSERT INTO board_state VALUES ('site', 'html:example.com/careers@/jobs/', '2026-11-01', '2026-11-10', 1, NULL)").run();
 
   let sentCards = 0;
@@ -190,8 +186,6 @@ test('validateRecruiterAnswer drops hallucinated URLs and caps at 3', () => {
 
 test('bot handles rc (find & cache) and rr (refresh in-place) callbacks', async () => {
   const app = memDb();
-  initDb(app, memDb());
-  app.exec(APPLICATION_DDL + ';' + REDRAFT_DDL + ';' + RECRUITER_DDL);
   app.prepare("INSERT INTO jobs (source, id, url, title, company, location, description, is_active, in_export) VALUES ('djinni', 42, 'https://djinni.co/jobs/42', 'Senior Node.js', 'Preply', 'Kyiv', 'Node.js + React', 1, 1)").run();
   app.prepare("INSERT INTO cards VALUES ('djinni', 42, 500)").run();
 

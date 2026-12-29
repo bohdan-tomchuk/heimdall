@@ -9,55 +9,15 @@ import { cardText, cardMarkup } from '../card/card.js';
 import { loadProfile, exceedsExperience } from '../card/profile.js';
 import { findTwin } from '../vacancy/twin.js';
 import { assess } from '../card/llm.js';
-import { companyInfo, COMPANY_DDL } from '../vacancy/company.js';
-import { APPLICATION_DDL, REDRAFT_DDL, styleSamples, cardState } from '../applications/applications.js';
-import { RECRUITER_DDL } from '../outreach/recruiter.js';
+import { companyInfo } from '../vacancy/company.js';
+import { styleSamples, cardState } from '../applications/applications.js';
 import { trackMessage, vacancyThread } from '../chat/chat.js';
-import { RAW_DDL, JOBS_DDL, JOBS_INSERT, jobValues, ensureJobsColumns } from '../storage/store.js';
-
-export const LIVE_DDL = `CREATE TABLE IF NOT EXISTS live (
-  source TEXT NOT NULL, id INTEGER NOT NULL, url TEXT NOT NULL,
-  state TEXT NOT NULL,       -- discovered | fetched | ready | sent | done
-  silent INTEGER NOT NULL,   -- 1 = first pass: no Card
-  discovered_at TEXT NOT NULL,
-  board TEXT,                -- company board slug (null for site Sources)
-  PRIMARY KEY (source, id)) WITHOUT ROWID`;
-
-// A sent Card's Telegram message, and the Twins folded into it ("also on <Source>").
-// drafts/packages: Draft and Submission Package messages sent apart from the Card before the Draft moved into it; kept so replies to old Drafts still work.
-export const CARD_DDL = `CREATE TABLE IF NOT EXISTS cards (
-  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
-  PRIMARY KEY (source, id)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS drafts (
-  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
-  PRIMARY KEY (source, id)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS packages (
-  source TEXT NOT NULL, id INTEGER NOT NULL, message_id INTEGER NOT NULL,
-  PRIMARY KEY (source, id)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS card_twins (
-  card_source TEXT NOT NULL, card_id INTEGER NOT NULL, source TEXT NOT NULL, id INTEGER NOT NULL,
-  PRIMARY KEY (source, id)) WITHOUT ROWID`;
-
-// One row per Vacancy the LLM answered for: the full section C result (analytics), model and prompt version.
-// result NULL = the answer stayed invalid after the retry; the Card goes without Assessments for good.
-export const ASSESS_DDL = `CREATE TABLE IF NOT EXISTS assessments (
-  source TEXT NOT NULL, id INTEGER NOT NULL, model TEXT, prompt_version TEXT NOT NULL,
-  raw TEXT, result TEXT, created_at TEXT NOT NULL,
-  PRIMARY KEY (source, id)) WITHOUT ROWID`;
+import { JOBS_INSERT, jobValues } from '../storage/store.js';
 
 const TWIN_DAYS = 30; // Twin candidates: Segment Vacancies with a Card from the last 30 days
 
 export const GAP_MS = 2 * 3600e3; // the feeds cover ~2.5 h of flow; a longer silence may have lost Vacancies
-export const META_DDL = 'CREATE TABLE IF NOT EXISTS live_pass (source TEXT PRIMARY KEY, ok_at TEXT NOT NULL) WITHOUT ROWID';
-
-export function initDb(app, raw) {
-  app.exec(JOBS_DDL + ';' + LIVE_DDL + ';' + META_DDL + ';' + CARD_DDL + ';' + ASSESS_DDL + ';' + COMPANY_DDL + ';' + APPLICATION_DDL + ';' + REDRAFT_DDL + ';' + RECRUITER_DDL);
-  ensureJobsColumns(app);
-  if (!app.prepare('PRAGMA table_info(live)').all().some((c) => c.name === 'board')) app.exec('ALTER TABLE live ADD COLUMN board TEXT');
-  raw.exec(RAW_DDL);
-}
-
-// deps: feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
+// deps: app, raw (already opened by storage/store.js); feed() -> [{id,url}]; fetchPage(id,url) -> {status,url,html}; parse({id,url,html,fetchedAt}) -> job incl. classifier fields;
 //       catchup({lastId, feed}) -> [{id,url}] (optional): ids missing from the feed after a gap > GAP_MS;
 //       lists: {agencies} Set for the Card mark; send(text) -> Promise<{message_id}>;
 //       loadProfile() -> Profile (optional): throws when profile.json is missing; the experience filter is then skipped;
@@ -67,7 +27,6 @@ export function initDb(app, raw) {
 //       wanted(job) -> bool (optional): the job is worth a Card; default: the Segment;
 //       edit(messageId, text) -> Promise, used when a Vacancy is a Twin of one that already has a Card. Returns counts for the log.
 export async function runPass({ source, app, raw, feed, catchup, fetchPage, parse, silent, forceSilent = false, wanted = inSegment, send, edit, llm, model, cv = '', fetchText, loadProfile, lists = {}, log = () => {} }) {
-  initDb(app, raw);
   const first = !app.prepare('SELECT 1 FROM live WHERE source = ?').get(source);
   const isSilent = forceSilent ? () => true : (silent ?? (() => first));
   // A job stored as closed but back in the feed was reopened (same id): fetch it again.

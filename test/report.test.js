@@ -1,20 +1,14 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COLS, JOBS_DDL, JOBS_INSERT, jobValues, BOARD_STATE_DDL } from '../src/storage/store.js';
+import { COLS, JOBS_INSERT, jobValues, openApp } from '../src/storage/store.js';
 import { companyReport } from '../src/sources/report.js';
 
 const DESC = 'We build a fullstack product with Node.js backend services and React frontend, typescript postgres docker kubernetes aws testing monitoring';
-const db = () => {
-  const d = new DatabaseSync(':memory:');
-  d.exec(JOBS_DDL);
-  d.exec(BOARD_STATE_DDL);
-  return d;
-};
+const db = () => openApp(':memory:');
 const add = (d, j) => d.prepare(JOBS_INSERT).run(...jobValues({
   source: 'lever', board: 'acme', company: 'Acme', company_slug: 'acme', title: 'Fullstack Node React Developer', grade: 'senior', stack_tier: 'high',
   location: 'Remote', description: DESC, fetched_at: '2026-10-01T06:00:00.000Z', date: '2026-10-01', ...j,
@@ -57,7 +51,7 @@ test('report: frozen board and Ukraine/abroad split', () => {
 
 test('report: observed from the first pass and to the last pass of the board, not from Revision dates', () => {
   const d = db();
-  d.prepare("INSERT INTO board_state VALUES ('lever', 'acme', '2026-01-05T06:00:00.000Z', '2026-03-20T06:00:00.000Z', 0)").run();
+  d.prepare("INSERT INTO board_state VALUES ('lever', 'acme', '2026-01-05T06:00:00.000Z', '2026-03-20T06:00:00.000Z', 0, NULL)").run();
   add(d, { id: 1, fetched_at: '2026-02-10T06:00:00.000Z' }); // revised after the first pass
   A.match(companyReport(d), /з 2026-01-05 по 2026-03-20 \(дошку прибрано зі списку\)/);
 });

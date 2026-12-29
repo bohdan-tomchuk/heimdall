@@ -3,9 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { runPass, initDb } from './live.js';
+import { runPass } from './live.js';
 import { classify, inBoardSegment, accessibleFromUkraine } from '../vacancy/classifier.js';
-import { JOBS_INSERT, jobValues, ensureBoardState } from '../storage/store.js';
+import { JOBS_INSERT, jobValues } from '../storage/store.js';
 
 const CLOSE_BUDGET = 10;
 const wanted = (j) => inBoardSegment(j) && accessibleFromUkraine(j);
@@ -63,10 +63,6 @@ function minutesUntilDue(app, platform, minIntervalMin, passAt) {
 // A driver with isClosed(slug, {id,url}) -> boolean (throws when unknown) confirms a missing posting's closing instead of assuming it; frozen boards are still closed by estimate.
 // deps: rows (parsed list), drivers: { platform: { list(slug) -> [{id,url,posting}], detail?(slug,item), parse(posting,{company}) } }, plus runPass deps.
 export async function runBoards({ rows, drivers, app, raw, log = () => {}, forceSilent = false, ...deps }) {
-  initDb(app, raw);
-  const stateIsNew = !app.prepare("SELECT 1 FROM sqlite_master WHERE name = 'board_state'").get();
-  ensureBoardState(app);
-  if (stateIsNew) app.exec('INSERT OR IGNORE INTO board_state (source, board) SELECT DISTINCT source, board FROM live WHERE board IS NOT NULL');
   const passAt = new Date().toISOString();
   const result = {};
   for (const [platform, drv] of Object.entries(drivers)) {

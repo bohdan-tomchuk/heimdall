@@ -1,7 +1,5 @@
 // Auto Status (ADR 0004, 0005): the Journal sets a Card's Notion Status from what the latest incoming Messages say.
 // The Owner's own edit always wins: when the page's Status is not the one the system last set, the Card is marked manual and never touched again.
-export const STATUS_DDL = `CREATE TABLE IF NOT EXISTS auto_status (source TEXT NOT NULL, id INTEGER NOT NULL, status TEXT NOT NULL, PRIMARY KEY (source, id)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS manual_status (source TEXT NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (source, id)) WITHOUT ROWID`;
 
 const BY_EVENT = { interview: 'Співбесіди', test_task: 'Співбесіди', offer: 'Офер', rejection: 'Відмова' };
 // Ігнор sits level with Подано: a reply moves it on, but it never replaces a later stage. Відмова and Відхилено are final: no rank.
@@ -24,7 +22,6 @@ export function decide(app, key, { ignoreDays = 14, now = new Date() } = {}) {
 
 // notion(method, path, body) -> json; opts go to decide(). Cards without a Notion page yet wait for a later pass.
 export async function applyStatuses(app, notion, opts = {}) {
-  app.exec(STATUS_DDL);
   const stats = { set: 0, manual: 0, failed: 0 };
   const cards = app.prepare('SELECT card_source source, card_id id FROM messages WHERE card_source IS NOT NULL UNION SELECT source, id FROM applications').all();
   for (const key of cards) {

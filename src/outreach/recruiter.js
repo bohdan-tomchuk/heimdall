@@ -4,16 +4,6 @@ import * as cheerio from 'cheerio';
 import { answerText, compactCv } from '../card/llm.js';
 
 export const RECRUITER_PROMPT_VERSION = 'recruiter-v1';
-export const RECRUITER_DDL = `CREATE TABLE IF NOT EXISTS recruiters (
-  source TEXT NOT NULL,
-  id INTEGER NOT NULL,
-  message_id INTEGER,
-  result TEXT,
-  model TEXT,
-  prompt_version TEXT,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (source, id)
-) WITHOUT ROWID`;
 
 const PROMPT = readFileSync(new URL('../../prompts/recruiter.md', import.meta.url), 'utf8');
 const STYLE = readFileSync(new URL('../../prompts/style.md', import.meta.url), 'utf8');

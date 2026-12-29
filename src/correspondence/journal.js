@@ -4,13 +4,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { answerText } from '../card/llm.js';
 
-export const JOURNAL_DDL = `CREATE TABLE IF NOT EXISTS messages (
-  channel TEXT NOT NULL, ext_id TEXT NOT NULL, thread_id TEXT, direction TEXT NOT NULL, counterpart TEXT, subject TEXT, body TEXT,
-  sent_at TEXT NOT NULL, link TEXT, card_source TEXT, card_id INTEGER, event TEXT, confidence TEXT, notion_page_id TEXT,
-  PRIMARY KEY (channel, ext_id)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS seen (channel TEXT NOT NULL, ext_id TEXT NOT NULL, PRIMARY KEY (channel, ext_id)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS mail_state (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID`;
-
 const PROMPT = readFileSync(new URL('../../prompts/mail.md', import.meta.url), 'utf8');
 const EVENTS = ['interview', 'test_task', 'offer', 'rejection', 'info', 'auto_reply', 'other'];
 const CONFIDENCE = ['high', 'medium', 'low'];

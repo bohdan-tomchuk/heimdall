@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
 import { record } from '../src/chat/alerts.js';
+import { openApp } from '../src/storage/store.js';
 
 const setup = () => {
-  const app = new DatabaseSync(':memory:');
+  const app = openApp(':memory:');
   const sent = [];
   return { app, sent, notify: async (t) => { sent.push(t); }, fail: (t, e = 'boom') => record(t.app, 'djinni', e, t.notify), ok: (t) => record(t.app, 'djinni', null, t.notify) };
 };
@@ -38,7 +38,7 @@ test('a failing Telegram never breaks the pass', async () => {
 
 test('recovery deletes the alert and says nothing; an alert too old to delete gets the recovery message', async () => {
   for (const gone of [true, false]) {
-    const app = new DatabaseSync(':memory:'), sent = [], removed = [];
+    const app = openApp(':memory:'), sent = [], removed = [];
     const notify = async (x) => { sent.push(x); return { message_id: 10 + sent.length }; };
     const remove = async (id) => { removed.push(id); return gone; };
     for (let i = 0; i < 3; i++) await record(app, 'gmail', 'x', notify, remove);

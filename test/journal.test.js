@@ -1,20 +1,17 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../src/sources/live.js';
-import { JOURNAL_DDL, ingest } from '../src/correspondence/journal.js';
+import { ingest } from '../src/correspondence/journal.js';
 import { toMessage } from '../src/correspondence/gmail.js';
 import { runMailPass } from '../src/correspondence/mail.js';
 import { pushCards, pushMessages } from '../src/applications/notion.js';
+import { openApp } from '../src/storage/store.js';
 
 const answer = (o) => async () => JSON.stringify(o);
 const related = (company, event = 'info') => answer({ job_related: true, company, event, confidence: 'high' });
 const msg = (id, extra = {}) => ({ channel: 'gmail', id, threadId: `t${id}`, direction: 'in', counterpart: 'Anna <anna@acme.com>', subject: 'Hi', body: 'text', sentAt: '2026-10-20T10:00:00.000Z', link: 'https://mail/x', ...extra });
 
 function setup() {
-  const app = new DatabaseSync(':memory:');
-  initDb(app, new DatabaseSync(':memory:'));
-  app.exec(JOURNAL_DDL);
+  const app = openApp(':memory:');
   app.prepare("INSERT INTO jobs (source, id, title, company, url, date) VALUES ('djinni', 1, 'Fullstack', 'Acme Corp', 'u', '2026-10-01')").run();
   app.exec("INSERT INTO cards VALUES ('djinni', 1, 101)");
   return app;

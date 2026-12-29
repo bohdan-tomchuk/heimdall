@@ -1,17 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { loadList } from '../src/vacancy/facts.js';
-import { RECRUITER_DDL } from '../src/outreach/recruiter.js';
-import { OUTREACH_DDL, pushOutreach, notionBlocked, remindInvited, runOutreach } from '../src/outreach/outreach.js';
+import { pushOutreach, notionBlocked, remindInvited, runOutreach } from '../src/outreach/outreach.js';
 import { readConfig } from '../src/config.js';
-import { log, fail, openDb, readCv, llmFor, telegramClient, notionFor } from '../src/runtime.js';
+import { openApp } from '../src/storage/store.js';
+import { log, fail, readCv, llmFor, telegramClient, notionFor } from '../src/runtime.js';
 
 const config = readConfig();
 const telegram = telegramClient(config);
 if (!telegram) fail('set TELEGRAM_BOT_TOKEN and OWNER_CHAT_ID');
 const cv = readCv(config);
 const llm = llmFor(config, 'recruiter');
-const app = openDb(config.appDb);
-app.exec(OUTREACH_DDL + ';' + RECRUITER_DDL);
+const app = openApp(config.appDb);
 const { send, remove } = telegram;
 log('outreach reminders:', await remindInvited(app, { send, remove, log }));
 const blocked = loadList(config.noOutreachList);

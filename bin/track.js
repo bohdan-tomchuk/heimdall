@@ -4,7 +4,8 @@
 // --apply also records the Application now (stage «подано»); the Card then shows ✅ Подано ✔. Without it, press ✅ on the Card.
 import { apply } from '../src/applications/applications.js';
 import { readConfig } from '../src/config.js';
-import { openDb, fail } from '../src/runtime.js';
+import { openApp } from '../src/storage/store.js';
+import { fail } from '../src/runtime.js';
 
 const [spec, flag] = process.argv.slice(2);
 const i = spec?.indexOf(':') ?? -1;
@@ -12,7 +13,7 @@ if (i < 1) fail('usage: node bin/track.js <source>:<id> [--apply]');
 const source = spec.slice(0, i);
 const id = /^\d+$/.test(spec.slice(i + 1)) ? +spec.slice(i + 1) : spec.slice(i + 1);
 
-const app = openDb(readConfig().appDb);
+const app = openApp(readConfig().appDb);
 const job = app.prepare('SELECT title, company, in_export, is_active FROM jobs WHERE source = ? AND id = ?').get(source, id);
 if (!job) fail(`no such Vacancy ${source}:${id} (the board pass must have stored it first)`);
 if (!job.in_export || !job.is_active) fail('the pass sends no Card for a Vacancy outside the Segment or closed');

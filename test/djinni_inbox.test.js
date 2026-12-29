@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../src/sources/live.js';
-import { JOURNAL_DDL, ingest } from '../src/correspondence/journal.js';
+import { ingest } from '../src/correspondence/journal.js';
 import { kyivToIso, parseInbox, parseThread, threadMessages, readInbox } from '../src/correspondence/djinni_inbox.js';
+import { openApp } from '../src/storage/store.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -31,9 +30,7 @@ test('the author of «Ви відгукнулись» is the Owner: his messages
 });
 
 test('read the inbox end to end: messages land on the exact Card with no company guess, archived thread is read once', async () => {
-  const app = new DatabaseSync(':memory:');
-  initDb(app, new DatabaseSync(':memory:'));
-  app.exec(JOURNAL_DDL);
+  const app = openApp(':memory:');
   app.prepare("INSERT INTO jobs (source, id, title, company, url, date) VALUES ('djinni', 854361, 'Full-Stack', 'Totally Different Name', 'u', '2026-10-21')").run();
   app.exec("INSERT INTO cards VALUES ('djinni', 854361, 101)");
   const asked = [];

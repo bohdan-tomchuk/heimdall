@@ -154,4 +154,4 @@ python3 history/analyze.py fullstack.djinni.jsonl fullstack.dou.jsonl > ANALYTIC
 
 ## Сховище (ADR-0001)
 
-`raw.db` — сирі сторінки всіх Джерел, ключ (source, id, revision). `app.db` — Вакансії (`jobs`). Одноразову міграцію зі старих баз виконано. `history/fetch.js` пише в `raw.db` (`DB=` змінює файл). Парс: `SOURCE=dou node history/parse.js`.
+`raw.db` — сирі сторінки всіх Джерел, ключ (source, id, revision). `app.db` — Вакансії (`jobs`). Одноразову міграцію зі старих баз виконано. `history/fetch.js` пише в `raw.db` (`DB=` змінює файл). Парс: `SOURCE=dou node history/parse.js`. Уся схема та її оновлення живуть у `src/storage/store.js` і застосовуються, коли процес відкриває базу.

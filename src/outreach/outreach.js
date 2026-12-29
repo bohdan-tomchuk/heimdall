@@ -11,13 +11,6 @@ import { trackMessage, clearThread } from '../chat/chat.js';
 import { findRecruiters, saveRecruiters } from './recruiter.js';
 
 export const OUTREACH_VERSION = 'outreach-v3';
-export const OUTREACH_DDL = `CREATE TABLE IF NOT EXISTS outreach (
-  company TEXT PRIMARY KEY,  -- normCompany key
-  source TEXT NOT NULL, id NOT NULL,  -- the company's latest Segment Vacancy, the recruiter search runs on it
-  state TEXT NOT NULL,       -- none (no recruiter found) | queued | invited (bare invite, message waits for the accept) | noted (invite with the note) | messaged | skipped | dropped (never accepted)
-  name TEXT, url TEXT, role TEXT, others TEXT, note TEXT, message TEXT,  -- the top recruiter; others = the runners-up, one per line
-  message_id INTEGER, created_at TEXT NOT NULL, invited_at TEXT, messaged_at TEXT,
-  notion_page_id TEXT, notion_hash TEXT) WITHOUT ROWID`;
 
 const OPEN_DAYS = 30; // Djinni/DOU never re-check is_active: a Vacancy published within this window counts as open
 const day = (d) => d.toISOString().slice(0, 10);

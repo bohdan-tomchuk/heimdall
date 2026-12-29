@@ -1,17 +1,13 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../src/sources/live.js';
-import { JOURNAL_DDL } from '../src/correspondence/journal.js';
 import { pushCards } from '../src/applications/notion.js';
 import { applyStatuses } from '../src/applications/status.js';
 import { apply } from '../src/applications/applications.js';
+import { openApp } from '../src/storage/store.js';
 
 // A fake Notion: pages keep their properties, so a hand edit can be simulated.
 function setup() {
-  const app = new DatabaseSync(':memory:');
-  initDb(app, new DatabaseSync(':memory:'));
-  app.exec(JOURNAL_DDL);
+  const app = openApp(':memory:');
   app.prepare("INSERT INTO jobs (source, id, title, company, url, date) VALUES ('djinni', 1, 'Fullstack', 'Acme', 'u', '2026-10-01')").run();
   app.exec("INSERT INTO cards VALUES ('djinni', 1, 101)");
   apply(app, { source: 'djinni', id: 1 }, 'draft');

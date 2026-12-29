@@ -1,9 +1,8 @@
 // Stage 1: store raw gzipped HTML of job pages in SQLite. No parsing here.
 // Which IDs / URLs and what counts as a job page or a ban comes from src/sources/drivers/<SOURCE>.js.
 // Resumable: IDs already stored as 200/404/299 are skipped. Never gives up on bans: pauses and retries.
-import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
-import { RAW_DDL } from '../src/storage/store.js';
+import { openRaw } from '../src/storage/store.js';
 import { createFetcher, SEC, MIN, sleep } from '../src/sources/net.js';
 
 const SOURCE = process.env.SOURCE ?? 'djinni';
@@ -14,11 +13,8 @@ const MAX_RATE = +(process.env.RATE ?? 1); // requests per second; ~10/s got the
 
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
 
-const db = new DatabaseSync(DB);
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA synchronous = NORMAL;
-  ${RAW_DDL}`);
+const db = openRaw(DB);
+db.exec('PRAGMA synchronous = NORMAL');
 const insert = db.prepare('INSERT OR REPLACE INTO raw (source, id, status, url, html, fetched_at) VALUES (?, ?, ?, ?, ?, ?)');
 const done = new Set(db.prepare('SELECT id FROM raw WHERE source = ? AND status IN (200, 404, 299)').all(SOURCE).map((r) => r.id));
 

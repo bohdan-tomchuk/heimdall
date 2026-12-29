@@ -1,12 +1,11 @@
 // Stage 2: raw HTML (raw.db) -> app.db:jobs + fullstack.<source>.csv + fullstack.<source>.jsonl.
 // Page -> fields is src/sources/drivers/<SOURCE>.js; classification and export are shared, so both sources use the same criteria.
 // Safe to re-run any time: rebuilds this source's rows in `jobs` from scratch.
-import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';
 import * as cheerio from 'cheerio';
 import { classify, inSegment } from '../src/vacancy/classifier.js';
-import { COLS, JOBS_DDL, JOBS_INSERT, jobValues } from '../src/storage/store.js';
+import { COLS, JOBS_INSERT, jobValues, openApp, openRaw } from '../src/storage/store.js';
 
 const SOURCE = process.env.SOURCE ?? 'djinni';
 const drv = await import(`../src/sources/drivers/${SOURCE}.js`);
@@ -16,13 +15,12 @@ const OUT = process.env.OUT ?? '.';
 const FROM_DATE = process.env.FROM_DATE ?? '2024-01-01';
 
 // ---------- run ----------
-const raw = new DatabaseSync(RAW_DB, { readOnly: true });
-const db = new DatabaseSync(APP_DB);
+const raw = openRaw(RAW_DB, { readOnly: true });
+const db = openApp(APP_DB);
 // Latest revision of each page we managed to fetch.
 const RAW_ROWS = `SELECT id, url, html, fetched_at FROM raw r WHERE source = ? AND status = 200
   AND revision = (SELECT max(revision) FROM raw WHERE source = r.source AND id = r.id AND status = 200)`;
 console.log(`${SOURCE}: ${drv.prepare(raw.prepare(RAW_ROWS).iterate(SOURCE)) ?? 'ready'}`);
-db.exec(JOBS_DDL);
 db.prepare('DELETE FROM jobs WHERE source = ?').run(SOURCE);
 const ins = db.prepare(JOBS_INSERT);
 

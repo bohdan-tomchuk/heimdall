@@ -1,5 +1,4 @@
 import { gmailClient } from '../src/correspondence/gmail.js';
-import { initDb } from '../src/sources/live.js';
 import { pushCards, pushMessages } from '../src/applications/notion.js';
 import { openSync, closeSync, statSync, unlinkSync } from 'node:fs';
 import { record } from '../src/chat/alerts.js';
@@ -8,7 +7,8 @@ import { applyStatuses } from '../src/applications/status.js';
 import { ingest } from '../src/correspondence/journal.js';
 import { runMailPass } from '../src/correspondence/mail.js';
 import { readConfig } from '../src/config.js';
-import { log, fail, openDb, llmFor, telegramClient, notionFor } from '../src/runtime.js';
+import { openApp } from '../src/storage/store.js';
+import { log, fail, llmFor, telegramClient, notionFor } from '../src/runtime.js';
 
 const config = readConfig();
 const { clientId, clientSecret, refreshToken } = config.gmail;
@@ -18,8 +18,7 @@ const lockFile = new URL('../.mail.lock', import.meta.url);
 try { if (Date.now() - statSync(lockFile).mtimeMs > 30 * 60e3) unlinkSync(lockFile); } catch { /* no lock */ }
 try { closeSync(openSync(lockFile, 'wx')); } catch { log('another mail pass is running, skipping'); process.exit(0); }
 process.on('exit', () => { try { unlinkSync(lockFile); } catch { /* already gone */ } });
-const app = openDb(config.appDb);
-initDb(app, openDb(':memory:'));
+const app = openApp(config.appDb);
 const gmail = gmailClient(config.gmail);
 // Sorting a mail into 7 events is light work: LLM_CMD_MAIL may name a cheaper model than the Assessments use.
 const llm = llmFor(config, 'mail').run;
