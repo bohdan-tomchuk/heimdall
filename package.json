@@ -1,5 +1,6 @@
 {
-  "name": "djinni-scraper",
+  "name": "heimdall",
+  "description": "Personal job market watcher: Telegram cards for new vacancies, application tracking via mail and Notion",
   "private": true,
   "type": "module",
   "engines": {

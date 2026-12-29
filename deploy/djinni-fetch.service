@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=/opt/djinni
 ExecStart=/usr/bin/node history/fetch.js
-Environment=SOURCE=djinni DB=djinni.db RATE=1 CONCURRENCY=3 START_ID=617000
+Environment=SOURCE=djinni DB=raw.db RATE=1 CONCURRENCY=3 START_ID=617000
 # Crash -> restart and resume. Clean finish (exit 0) -> stays stopped.
 Restart=on-failure
 RestartSec=30

@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=/opt/djinni
 ExecStart=/usr/bin/node history/fetch.js
-Environment=SOURCE=dou DB=dou.db RATE=1 CONCURRENCY=3
+Environment=SOURCE=dou DB=raw.db RATE=1 CONCURRENCY=3
 # Crash -> restart and resume. Clean finish (exit 0) -> stays stopped.
 Restart=on-failure
 RestartSec=30
