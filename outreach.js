@@ -13,7 +13,7 @@ import { normCompany, loadList } from './facts.js';
 import { trackMessage, clearThread } from './chat.js';
 import { findRecruiters, saveRecruiters, RECRUITER_DDL } from './recruiter.js';
 
-export const OUTREACH_VERSION = 'outreach-v2';
+export const OUTREACH_VERSION = 'outreach-v3';
 export const OUTREACH_DDL = `CREATE TABLE IF NOT EXISTS outreach (
   company TEXT PRIMARY KEY,  -- normCompany key
   source TEXT NOT NULL, id NOT NULL,  -- the company's latest Segment Vacancy, the recruiter search runs on it
