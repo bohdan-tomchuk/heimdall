@@ -42,16 +42,6 @@ Applications and LinkedIn invitations are always sent by hand. The system only p
 
 `history/` holds a separate one-off collector for Djinni and DOU postings back to January 2024 (about 235,000 vacancies), used for market analytics.
 
-## Engineering decisions
-
-- **Interrupted passes resume.** Every vacancy moves through states stored in the database, so a crashed pass continues where it stopped ([src/sources/live.js](src/sources/live.js)).
-- **Polite fetching.** Pacing, backoff and a pause after a ban are shared by every collector ([src/sources/net.js](src/sources/net.js)).
-- **LLM output is checked.** Quotes in an assessment are compared with the vacancy text. The LLM CLI runs in an empty temporary directory without the app's secrets, because vacancy text is untrusted input ([src/card/llm.js](src/card/llm.js)).
-- **Duplicates fold into one card.** The same role posted on several sites is recognised as a twin ([src/vacancy/twin.js](src/vacancy/twin.js)).
-- **Storage is split by the nature of the data.** Raw pages live in `raw.db`, everything derived from them in `app.db` ([ADR 0001](docs/adr/0001-split-storage-by-data-nature.md)).
-- **One source per ATS platform, not per company** ([ADR 0002](docs/adr/0002-company-boards-source-per-ats-platform.md)).
-- **Manual edits win.** The journal sets the application status in Notion, and a status changed by hand is final ([ADR 0004](docs/adr/0004-journal-sets-application-status-owner-edit-wins.md)).
-
 ## Layout
 
 ```text
