@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { login, alive, sessionFor } from '../djinni_session.js';
+import { login, alive, sessionFor } from '../src/correspondence/djinni_session.js';
 
 const res = (status, { body = '', headers = {}, cookies = [] } = {}) => ({
   status, text: async () => body,

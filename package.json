@@ -6,11 +6,10 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "fetch": "node fetch.js",
-    "parse": "node parse.js",
-    "anchors": "node anchors.js",
-    "test": "node --test",
-    "migrate": "node migrate.js"
+    "fetch": "node history/fetch.js",
+    "parse": "node history/parse.js",
+    "anchors": "node history/anchors.js",
+    "test": "node --test"
   },
   "dependencies": {
     "cheerio": "^1.2.0"

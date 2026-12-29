@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
-import { runPass } from '../live.js';
-import { renderCard, visibleLength } from '../card.js';
+import { runPass } from '../src/sources/live.js';
+import { renderCard, visibleLength } from '../src/card/card.js';
 import * as cheerio from 'cheerio';
-import * as djinni from '../drivers/djinni.js';
-import * as dou from '../drivers/dou.js';
+import * as djinni from '../src/sources/drivers/djinni.js';
+import * as dou from '../src/sources/drivers/dou.js';
 
 const SEGMENT = { stack_tier: 'high', grade: 'senior', is_active: 1 };
 function setup(pages) { // pages: id -> job fields, '404' or 'parked'
@@ -298,7 +298,7 @@ test('company info is fetched once per Publisher for 30 days and fed to the LLM'
   A.match(prompts[0], /ІНФОРМАЦІЯ ПРО КОМПАНІЮ[\s\S]*Acme builds payment rails[\s\S]*Payments platform for banks/);
   t.d.feed = [item(1), item(2), item(3)]; await run();
   A.equal(urls.length, 2);
-  const { companyInfo } = await import('../company.js');
+  const { companyInfo } = await import('../src/vacancy/company.js');
   const j = { source: 'djinni', company_slug: 'acme' };
   const again = (now) => companyInfo(j, { app: t.app, fetchText, now });
   await again(Date.now() + 29 * 86_400_000);

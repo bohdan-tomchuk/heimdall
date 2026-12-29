@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { findTwin, titleRatio, XWIN, XJAC, XJAC_TITLE, XTITLE } from '../twin.js';
+import { findTwin, titleRatio, XWIN, XJAC, XJAC_TITLE, XTITLE } from '../src/vacancy/twin.js';
 
 const JD = `We are looking for a Senior Fullstack Node.js developer to join our product team. You will build services with TypeScript,
 PostgreSQL and React, design APIs, review code and mentor colleagues. Requirements: 5 years of commercial experience, AWS, Docker, CI/CD,
@@ -9,7 +9,7 @@ English upper-intermediate. We offer remote work, paid vacation, medical insuran
 const djinni = { source: 'djinni', id: 1, title: 'Senior Fullstack Node.js Developer', description: JD, date: '2026-10-01' };
 
 test('thresholds match analyze.py', () => {
-  const py = readFileSync(new URL('../analyze.py', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../history/analyze.py', import.meta.url), 'utf8');
   const m = py.match(/^XWIN, XJAC, XJAC_TITLE, XTITLE = (.+)$/m);
   A.deepEqual(m[1].split(',').map(Number), [XWIN, XJAC, XJAC_TITLE, XTITLE]);
 });

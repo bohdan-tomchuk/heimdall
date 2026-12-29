@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { JOBS_DDL, JOBS_INSERT, jobValues } from '../store.js';
-import { facts, normCompany } from '../facts.js';
-import { renderCard, visibleLength } from '../card.js';
+import { JOBS_DDL, JOBS_INSERT, jobValues } from '../src/storage/store.js';
+import { facts, normCompany } from '../src/vacancy/facts.js';
+import { renderCard, visibleLength } from '../src/card/card.js';
 
 const NOW = Date.parse('2026-06-30T00:00:00Z');
 const db = () => { const d = new DatabaseSync(':memory:'); d.exec(JOBS_DDL); return d; };

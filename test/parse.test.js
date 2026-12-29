@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { parseSalary, uaDate, UA_DATE } from '../lib.js';
-import * as dou from '../drivers/dou.js';
-import { classify, inSegment } from '../classifier.js';
+import { parseSalary, uaDate, UA_DATE } from '../src/sources/parse-helpers.js';
+import * as dou from '../src/sources/drivers/dou.js';
+import { classify, inSegment } from '../src/vacancy/classifier.js';
 
 test('lib parsers', () => {
   A.deepEqual(parseSalary('до $2000'), { min: null, max: 2000, cur: '$' });

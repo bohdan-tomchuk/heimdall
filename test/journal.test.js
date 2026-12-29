@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../live.js';
-import { JOURNAL_DDL, ingest } from '../journal.js';
-import { toMessage } from '../gmail.js';
-import { runMailPass } from '../mail.js';
-import { pushCards, pushMessages } from '../notion.js';
+import { initDb } from '../src/sources/live.js';
+import { JOURNAL_DDL, ingest } from '../src/correspondence/journal.js';
+import { toMessage } from '../src/correspondence/gmail.js';
+import { runMailPass } from '../src/correspondence/mail.js';
+import { pushCards, pushMessages } from '../src/applications/notion.js';
 
 const answer = (o) => async () => JSON.stringify(o);
 const related = (company, event = 'info') => answer({ job_related: true, company, event, confidence: 'high' });

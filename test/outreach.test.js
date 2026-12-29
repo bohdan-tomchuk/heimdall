@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { JOBS_DDL } from '../store.js';
-import { APPLICATION_DDL } from '../applications.js';
-import { RECRUITER_DDL } from '../recruiter.js';
-import { OUTREACH_DDL, candidates, runOutreach, outreachAction, pushOutreach, remindInvited } from '../outreach.js';
-import { handleUpdate } from '../bot.js';
+import { JOBS_DDL } from '../src/storage/store.js';
+import { APPLICATION_DDL } from '../src/applications/applications.js';
+import { RECRUITER_DDL } from '../src/outreach/recruiter.js';
+import { OUTREACH_DDL, candidates, runOutreach, outreachAction, pushOutreach, remindInvited } from '../src/outreach/outreach.js';
+import { handleUpdate } from '../src/chat/bot.js';
 
 const NOW = new Date('2026-12-18T09:00:00Z');
 
@@ -107,7 +107,7 @@ test('runOutreach: stops after 3 failures in a row', async () => {
 });
 
 test('notionBlocked: Employers of Відмова pages across pages of results', async () => {
-  const { notionBlocked } = await import('../outreach.js');
+  const { notionBlocked } = await import('../src/outreach/outreach.js');
   const calls = [];
   const page = (name) => ({ properties: { Employer: { rich_text: [{ plain_text: name }] } } });
   const notion = async (method, path, body) => {

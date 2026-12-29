@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../live.js';
-import { pushCards, settleUndecided } from '../notion.js';
-import { JOURNAL_DDL } from '../journal.js';
-import { trackMessage } from '../chat.js';
-import { apply } from '../applications.js';
+import { initDb } from '../src/sources/live.js';
+import { pushCards, settleUndecided } from '../src/applications/notion.js';
+import { JOURNAL_DDL } from '../src/correspondence/journal.js';
+import { trackMessage } from '../src/chat/chat.js';
+import { apply } from '../src/applications/applications.js';
 
 function setup() {
   const app = new DatabaseSync(':memory:');

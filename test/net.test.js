@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { createFetcher } from '../net.js';
+import { createFetcher } from '../src/sources/net.js';
 
 const drv = { isBanned: (html) => html.includes('challenge'), isJob: () => true, isPermanentMiss: () => false };
 const serve = (status, body) => { globalThis.fetch = async () => new Response(body, { status }); };

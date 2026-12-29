@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../live.js';
-import { JOURNAL_DDL, ingest } from '../journal.js';
-import { kyivToIso, parseInbox, parseThread, threadMessages, readInbox } from '../djinni_inbox.js';
+import { initDb } from '../src/sources/live.js';
+import { JOURNAL_DDL, ingest } from '../src/correspondence/journal.js';
+import { kyivToIso, parseInbox, parseThread, threadMessages, readInbox } from '../src/correspondence/djinni_inbox.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8');
 

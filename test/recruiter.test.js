@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { runPass, initDb } from '../live.js';
-import { runBoards } from '../boards.js';
-import * as linkedin from '../drivers/linkedin.js';
-import * as site from '../drivers/site.js';
-import { renderCard, cardMarkup } from '../card.js';
-import { handleUpdate } from '../bot.js';
-import { APPLICATION_DDL, REDRAFT_DDL } from '../applications.js';
+import { runPass, initDb } from '../src/sources/live.js';
+import { runBoards } from '../src/sources/boards.js';
+import * as linkedin from '../src/sources/drivers/linkedin.js';
+import * as site from '../src/sources/drivers/site.js';
+import { renderCard, cardMarkup } from '../src/card/card.js';
+import { handleUpdate } from '../src/chat/bot.js';
+import { APPLICATION_DDL, REDRAFT_DDL } from '../src/applications/applications.js';
 import {
   RECRUITER_DDL, normalizeLinkedInUrl, extractLinkedInUrls, directRecruiter,
   buildQueries, parseDdgHtml, parseBingHtml, validateRecruiterAnswer,
   findRecruiters, getCachedRecruiters, renderRecruiters,
-} from '../recruiter.js';
+} from '../src/outreach/recruiter.js';
 
 const memDb = () => new DatabaseSync(':memory:');
 

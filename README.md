@@ -1,21 +1,21 @@
 # Jobs scraper (Djinni, DOU)
 
-Збирає вакансії з 01.01.2024 і виділяє Fullstack Node + React/Vue/Angular, middle–senior. Критерії відбору спільні, різниця між сайтами схована в драйверах `drivers/<source>.js`. Джерело вибирається змінною `SOURCE` (`djinni` за замовчуванням), база за замовчуванням — `<source>.db`.
+Збирає вакансії з 01.01.2024 і виділяє Fullstack Node + React/Vue/Angular, middle–senior. Критерії відбору спільні, різниця між сайтами схована в драйверах `src/sources/drivers/<source>.js`. Джерело вибирається змінною `SOURCE` (`djinni` за замовчуванням), база за замовчуванням — `<source>.db`.
 
 | Файл | Що робить | Де запускати |
 |---|---|---|
-| `fetch.js` | спільний цикл: пейсинг, бекоф, пише сирий HTML (gzip) у `<source>.db:raw`. Без залежностей | Proxmox |
-| `parse.js` | `raw.db` → `app.db:jobs` (ключ (source, id)) + `fullstack.<source>.csv` + `fullstack.<source>.jsonl`. Спільні `classifier.js` і експорт | Мак, хвилини; можна переганяти скільки завгодно |
-| `analyze.py` | `fullstack.<source>.jsonl` → `ANALYTICS.<source>.md`; кілька файлів → `ANALYTICS.combined.md` (злиття двійників між Джерелами) | Мак |
-| `report.js` | `app.db` → markdown-звіт по Дошках компаній (`node report.js > BOARDS.md`) | Сервер |
-| `drivers/djinni.js` | перебір ID від 617000; парсинг сторінки Djinni | |
-| `drivers/dou.js` | discovery URL (Wayback CDX + sitemap); fetch з fallback на Wayback; парсинг сторінки DOU | |
-| `live.js` | живий прохід: RSS Djinni → fetch → `raw.db`/`app.db` → Картка в Telegram (`TELEGRAM_BOT_TOKEN`, `OWNER_CHAT_ID`). Стан у `app.db:live` | Сервер |
-| `bot.js` | довгоживучий бот (`djinni-bot.service`, `Restart=always`): long-poll `getUpdates`, лише `OWNER_CHAT_ID`. 🔁 під Карткою → нова Чернетка в тій самій Картці (`redrafts` в `app.db`, остання замінює попередню); ⏭ → пропуск без причини; реплай текстом на Картку → пропуск із цим текстом як причиною (`dismissals.reason`). Чат тримає лише те, що чекає рішення (`chat.js`): після ✅ / ⏭ / кнопок рекрутера повідомлення видаляються одразу, без дії — на 47-й годині (Telegram не дає видаляти старші за 48 год). Дані лишаються в `app.db` і Notion | Сервер |
-| `notion.js` | дашборд: наприкінці `live.js` односторонній пуш Карток у базу Notion (ADR 0003). Потрібні `NOTION_TOKEN` (інтеграція з доступом до бази) і `NOTION_DATA_SOURCE_ID`; без них пропускається. Колонки бази: Name (title), Employer, Salary, Dismiss reason, Draft (text), Source, Grade, Status (select), URL (url), Date (date). Status `Нова`/`Подано`/`Відхилено` ставить пуш, далі — вручну. Картка, що пішла з чату без рішення, стає `Відхилено` з причиною «без рішення» або `Подано`, якщо на неї вже є лист; змінене в Notion вручну не чіпається | Сервер |
-| `net.js` | пейсинг, бекоф, пауза при бані — спільні для `fetch.js` і `live.js` | |
-| `lib.js` | спільні хелпери парсингу (дати, зарплати, текст) | |
-| `anchors.js` | одноразово: `anchors.json` (ID → дата Djinni) зі знімків Wayback. Вже зібрано | Мак |
+| `history/fetch.js` | спільний цикл: пейсинг, бекоф, пише сирий HTML (gzip) у `<source>.db:raw`. Без залежностей | Proxmox |
+| `history/parse.js` | `raw.db` → `app.db:jobs` (ключ (source, id)) + `fullstack.<source>.csv` + `fullstack.<source>.jsonl`. Спільні `classifier.js` і експорт | Мак, хвилини; можна переганяти скільки завгодно |
+| `history/analyze.py` | `fullstack.<source>.jsonl` → `ANALYTICS.<source>.md`; кілька файлів → `ANALYTICS.combined.md` (злиття двійників між Джерелами) | Мак |
+| `bin/report.js` | `app.db` → markdown-звіт по Дошках компаній (`node bin/report.js > BOARDS.md`) | Сервер |
+| `src/sources/drivers/djinni.js` | перебір ID від 617000; парсинг сторінки Djinni | |
+| `src/sources/drivers/dou.js` | discovery URL (Wayback CDX + sitemap); fetch з fallback на Wayback; парсинг сторінки DOU | |
+| `bin/live.js` | живий прохід: RSS Djinni → fetch → `raw.db`/`app.db` → Картка в Telegram (`TELEGRAM_BOT_TOKEN`, `OWNER_CHAT_ID`). Стан у `app.db:live` | Сервер |
+| `bin/bot.js` | довгоживучий бот (`djinni-bot.service`, `Restart=always`): long-poll `getUpdates`, лише `OWNER_CHAT_ID`. 🔁 під Карткою → нова Чернетка в тій самій Картці (`redrafts` в `app.db`, остання замінює попередню); ⏭ → пропуск без причини; реплай текстом на Картку → пропуск із цим текстом як причиною (`dismissals.reason`). Чат тримає лише те, що чекає рішення (`chat.js`): після ✅ / ⏭ / кнопок рекрутера повідомлення видаляються одразу, без дії — на 47-й годині (Telegram не дає видаляти старші за 48 год). Дані лишаються в `app.db` і Notion | Сервер |
+| `src/applications/notion.js` | дашборд: наприкінці `live.js` односторонній пуш Карток у базу Notion (ADR 0003). Потрібні `NOTION_TOKEN` (інтеграція з доступом до бази) і `NOTION_DATA_SOURCE_ID`; без них пропускається. Колонки бази: Name (title), Employer, Salary, Dismiss reason, Draft (text), Source, Grade, Status (select), URL (url), Date (date). Status `Нова`/`Подано`/`Відхилено` ставить пуш, далі — вручну. Картка, що пішла з чату без рішення, стає `Відхилено` з причиною «без рішення» або `Подано`, якщо на неї вже є лист; змінене в Notion вручну не чіпається | Сервер |
+| `src/sources/net.js` | пейсинг, бекоф, пауза при бані — спільні для `fetch.js` і `live.js` | |
+| `src/sources/parse-helpers.js` | спільні хелпери парсингу (дати, зарплати, текст) | |
+| `history/anchors.js` | одноразово: `src/sources/anchors.json` (ID → дата Djinni) зі знімків Wayback. Вже зібрано | Мак |
 
 **Djinni:** ~65 год при 1 запит/с. У закритих вакансій на сторінці немає дати, тому `date_estimated` інтерполюється за ID з `anchors.json` (точність кілька днів). Для активних вакансій дата точна (`date_published`).
 
@@ -49,13 +49,13 @@ python3 -m http.server 8765 --bind <host-ip>
 У контейнері скачати:
 
 ```bash
-cd /opt/djinni && mkdir -p drivers && curl -fO http://<host-ip>:8765/fetch.js -fO http://<host-ip>:8765/lib.js -fO http://<host-ip>:8765/djinni-fetch.service && curl -f -o drivers/djinni.js http://<host-ip>:8765/drivers/djinni.js
+cd /opt/djinni && mkdir -p history deploy src/sources/drivers && curl -f -o history/fetch.js http://<host-ip>:8765/history/fetch.js -o src/sources/parse-helpers.js http://<host-ip>:8765/src/sources/parse-helpers.js -o deploy/djinni-fetch.service http://<host-ip>:8765/deploy/djinni-fetch.service -o src/sources/drivers/djinni.js http://<host-ip>:8765/src/sources/drivers/djinni.js
 ```
 
 У контейнері:
 
 ```bash
-cp /opt/djinni/djinni-fetch.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now djinni-fetch
+cp /opt/djinni/deploy/djinni-fetch.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now djinni-fetch
 ```
 
 ## 3. Стежити
@@ -96,10 +96,10 @@ cd /opt/djinni && sqlite3 djinni.db ".backup djinni-copy.db" && ls -lh djinni-co
 3. На Маці, коли `nc` завершиться (розмір `djinni.db` має збігатися з `ls -lh` у контейнері):
 
 ```bash
-ls -lh djinni.db && npm install && node parse.js
+ls -lh djinni.db && npm install && node history/parse.js
 ```
 
-Результат: `fullstack.djinni.csv` (Excel/Sheets), `fullstack.djinni.jsonl`, таблиця `jobs` у `djinni.db` (всі вакансії, всі поля). Аналітика: `python3 analyze.py fullstack.djinni.jsonl > ANALYTICS.djinni.md`.
+Результат: `fullstack.djinni.csv` (Excel/Sheets), `fullstack.djinni.jsonl`, таблиця `jobs` у `djinni.db` (всі вакансії, всі поля). Аналітика: `python3 history/analyze.py fullstack.djinni.jsonl > ANALYTICS.djinni.md`.
 
 ## Логіка відбору (`classifier.js` → `classify`)
 
@@ -115,7 +115,7 @@ ls -lh djinni.db && npm install && node parse.js
 
 ## DOU
 
-Чим DOU відрізняється і що з цим робить `drivers/dou.js`:
+Чим DOU відрізняється і що з цим робить `src/sources/drivers/dou.js`:
 
 - **URL вакансії потребує слагу компанії** (`/companies/<slug>/vacancies/<id>/`, інакше 404), тому ID не перебираються. Перед fetch драйвер один раз збирає URL у таблицю `urls` у `dou.db`: Wayback CDX (усе, що архів бачив з 2024, ID ≥ 248000) + `sitemap-vacancies.xml` (активні). Прогрес зберігається (`meta.cdx_resume`), після рестарту discovery продовжує з місця зупинки.
 - **Закриті вакансії лишаються на DOU**, тому сторінки качаються з живого сайту. Перейменований слаг дає 301, fetch іде за редиректом. Якщо live віддає 404, береться знімок Wayback (`from_archive = 1`).
@@ -128,11 +128,11 @@ ls -lh djinni.db && npm install && node parse.js
 Запуск у тому ж LXC (код поруч з Djinni, у `/opt/djinni`). На Маці роздати файли, як у кроці 2, а в контейнері:
 
 ```bash
-cd /opt/djinni && mkdir -p drivers && curl -fO http://<host-ip>:8765/fetch.js -fO http://<host-ip>:8765/lib.js -fO http://<host-ip>:8765/dou-fetch.service && curl -f -o drivers/dou.js http://<host-ip>:8765/drivers/dou.js
+cd /opt/djinni && mkdir -p history deploy src/sources/drivers && curl -f -o history/fetch.js http://<host-ip>:8765/history/fetch.js -o src/sources/parse-helpers.js http://<host-ip>:8765/src/sources/parse-helpers.js -o deploy/dou-fetch.service http://<host-ip>:8765/deploy/dou-fetch.service -o src/sources/drivers/dou.js http://<host-ip>:8765/src/sources/drivers/dou.js
 ```
 
 ```bash
-cp /opt/djinni/dou-fetch.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now dou-fetch
+cp /opt/djinni/deploy/dou-fetch.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now dou-fetch
 ```
 
 ```bash
@@ -148,10 +148,10 @@ sqlite3 /opt/djinni/dou.db "select src, count(*) from urls group by 1; select st
 Забрати базу — як у кроці 4, але з `dou.db` (`.backup dou-copy.db`, на Маці `nc -l 8765 > dou.db`). Потім на Маці:
 
 ```bash
-SOURCE=dou node parse.js && python3 analyze.py fullstack.dou.jsonl > ANALYTICS.dou.md
-python3 analyze.py fullstack.djinni.jsonl fullstack.dou.jsonl > ANALYTICS.combined.md
+SOURCE=dou node history/parse.js && python3 history/analyze.py fullstack.dou.jsonl > ANALYTICS.dou.md
+python3 history/analyze.py fullstack.djinni.jsonl fullstack.dou.jsonl > ANALYTICS.combined.md
 ```
 
 ## Сховище (ADR-0001)
 
-`raw.db` — сирі сторінки всіх Джерел, ключ (source, id, revision). `app.db` — Вакансії (`jobs`). Одноразова міграція зі старих баз: `node migrate.js` (старі `djinni.db` / `dou.db` лишаються; разом із сирими сторінками переїжджають таблиці `urls`/`meta` дискавері DOU). `fetch.js` пише в `raw.db` (`DB=` змінює файл). Парс: `SOURCE=dou node parse.js`.
+`raw.db` — сирі сторінки всіх Джерел, ключ (source, id, revision). `app.db` — Вакансії (`jobs`). Одноразову міграцію зі старих баз виконано. `history/fetch.js` пише в `raw.db` (`DB=` змінює файл). Парс: `SOURCE=dou node history/parse.js`.

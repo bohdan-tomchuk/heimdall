@@ -1,6 +1,0 @@
-[Unit]
-Description=Djinni nightly backup of raw.db and app.db to Google Drive
-
-[Service]
-Type=oneshot
-ExecStart=/opt/djinni/backup.sh

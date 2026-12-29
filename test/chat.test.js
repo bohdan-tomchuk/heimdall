@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { trackMessage, clearThread, sweep } from '../chat.js';
+import { trackMessage, clearThread, sweep } from '../src/chat/chat.js';
 
 const H = 3600e3;
 const left = (app) => app.prepare('SELECT message_id FROM chat_messages ORDER BY 1').all().map((r) => r.message_id);

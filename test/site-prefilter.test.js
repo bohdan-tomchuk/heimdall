@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import * as site from '../drivers/site.js';
-import { mightBeInSegment } from '../drivers/site.js';
-import { budgeted } from '../llm.js';
+import * as site from '../src/sources/drivers/site.js';
+import { mightBeInSegment } from '../src/sources/drivers/site.js';
+import { budgeted } from '../src/card/llm.js';
 
 const slug = 'html:example.com/careers@/vacancies/';
 const cliAnswer = (o) => JSON.stringify({ response: JSON.stringify(o) });

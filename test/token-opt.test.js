@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { compactCv, assess, redraft } from '../llm.js';
-import { findRecruiters, RECRUITER_DDL } from '../recruiter.js';
-import { handleUpdate, REDRAFT_DDL } from '../bot.js';
-import { JOBS_DDL } from '../store.js';
-import { CARD_DDL, ASSESS_DDL } from '../live.js';
-import { COMPANY_DDL } from '../company.js';
-import { APPLICATION_DDL } from '../applications.js';
+import { compactCv, assess, redraft } from '../src/card/llm.js';
+import { findRecruiters, RECRUITER_DDL } from '../src/outreach/recruiter.js';
+import { handleUpdate, REDRAFT_DDL } from '../src/chat/bot.js';
+import { JOBS_DDL } from '../src/storage/store.js';
+import { CARD_DDL, ASSESS_DDL } from '../src/sources/live.js';
+import { COMPANY_DDL } from '../src/vacancy/company.js';
+import { APPLICATION_DDL } from '../src/applications/applications.js';
 
 const PRETTY_CV = JSON.stringify({
   name: 'Bohdan Tomchuk',
@@ -193,7 +193,7 @@ test('bot.js uses recruiterLlm/recruiterModel for findRecruiters separately from
 });
 
 test('llm-run passes --disable-slash-commands and .env.example documents LLM_CMD_RECRUITER', () => {
-  const llmRun = readFileSync(new URL('../llm-run', import.meta.url), 'utf8');
+  const llmRun = readFileSync(new URL('../deploy/llm-run', import.meta.url), 'utf8');
   A.match(llmRun, /--disable-slash-commands/);
 
   const envExample = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');

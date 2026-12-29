@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
-import { validate, DRAFT_LIMITS, assess, answerText, runCli } from '../llm.js';
+import { validate, DRAFT_LIMITS, assess, answerText, runCli } from '../src/card/llm.js';
 
 const TEXT = 'We are stabilizing and improving our MVP. Node.js, 5 years.';
 const good = () => ({

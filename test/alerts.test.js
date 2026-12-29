@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { record } from '../alerts.js';
+import { record } from '../src/chat/alerts.js';
 
 const setup = () => {
   const app = new DatabaseSync(':memory:');

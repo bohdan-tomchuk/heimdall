@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { initDb } from '../live.js';
-import { JOURNAL_DDL } from '../journal.js';
-import { pushCards } from '../notion.js';
-import { applyStatuses } from '../status.js';
-import { apply } from '../applications.js';
+import { initDb } from '../src/sources/live.js';
+import { JOURNAL_DDL } from '../src/correspondence/journal.js';
+import { pushCards } from '../src/applications/notion.js';
+import { applyStatuses } from '../src/applications/status.js';
+import { apply } from '../src/applications/applications.js';
 
 // A fake Notion: pages keep their properties, so a hand edit can be simulated.
 function setup() {

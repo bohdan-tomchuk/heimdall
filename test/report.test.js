@@ -5,8 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COLS, JOBS_DDL, JOBS_INSERT, jobValues, BOARD_STATE_DDL } from '../store.js';
-import { companyReport } from '../report.js';
+import { COLS, JOBS_DDL, JOBS_INSERT, jobValues, BOARD_STATE_DDL } from '../src/storage/store.js';
+import { companyReport } from '../src/sources/report.js';
 
 const DESC = 'We build a fullstack product with Node.js backend services and React frontend, typescript postgres docker kubernetes aws testing monitoring';
 const db = () => {
@@ -74,7 +74,7 @@ test('market analytics skip board vacancies', () => {
   const dir = mkdtempSync(join(tmpdir(), 'an-'));
   const row = (id, board) => JSON.stringify({ ...Object.fromEntries(COLS.map((c) => [c, null])), source: 'djinni', id, board, title: 'Fullstack Node', company: `C${id}`, company_slug: `c${id}`, date: '2026-09-01', grade: 'senior', description: '', skills: '[]' });
   writeFileSync(join(dir, 'a.jsonl'), `${row(1, null)}\n${row(2, 'acme')}\n`);
-  const out = execFileSync('python3', ['-I', 'analyze.py', join(dir, 'a.jsonl')], { encoding: 'utf8' });
+  const out = execFileSync('python3', ['-I', 'history/analyze.py', join(dir, 'a.jsonl')], { encoding: 'utf8' });
   A.ok(!out.includes('C2'));
   A.match(out, /Сирих вакансій: \*\*1\*\*/);
 });

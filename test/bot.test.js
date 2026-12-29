@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import { strict as A } from 'node:assert';
 import { DatabaseSync } from 'node:sqlite';
-import { handleUpdate, poll, REDRAFT_DDL } from '../bot.js';
-import { CARD_DDL, ASSESS_DDL } from '../live.js';
-import { JOBS_DDL } from '../store.js';
-import { COMPANY_DDL } from '../company.js';
-import { cardMarkup } from '../card.js';
-import { APPLICATION_DDL, styleSamples } from '../applications.js';
+import { handleUpdate, poll, REDRAFT_DDL } from '../src/chat/bot.js';
+import { CARD_DDL, ASSESS_DDL } from '../src/sources/live.js';
+import { JOBS_DDL } from '../src/storage/store.js';
+import { COMPANY_DDL } from '../src/vacancy/company.js';
+import { cardMarkup } from '../src/card/card.js';
+import { APPLICATION_DDL, styleSamples } from '../src/applications/applications.js';
 
 const OWNER = 42;
 const DRAFT = 'Привіт! '.padEnd(600, 'x');
